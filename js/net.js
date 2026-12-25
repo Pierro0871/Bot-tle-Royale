@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const Sim = root.Sim || require('./sim.js');
-  const VERSION = 1, RATE = 0.05, KEEP = 0.8, SILENT = 1.5, GONE = 15;
+  const VERSION = 2, RATE = 0.05, KEEP = 0.8, SILENT = 1.5, GONE = 15;
   const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
   const num = (v, or = 0) => (Number.isFinite(v) ? v : or);
   const cut = (v) => Math.round(v * 1000) / 1000;

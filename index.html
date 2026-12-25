@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bot-tle Royale</title>
-<meta name="claude:search" content="Bot-tle Royale est un jeu de combat de robots en 3D, un contre un, dans une cage en intérieur. On choisit parmi six robots armés de scie, barre rotative, tambour, marteau, vérin ou pince, contre l'ordinateur ou à deux sur le même clavier. Scies au sol, pilons, étincelles, caméra basse en contre-plongée. Jeu de duel façon tournoi de robots télécommandés.">
+<meta name="claude:search" content="Bot-tle Royale est un jeu de combat de robots en 3D, un contre un, dans une cage en intérieur. Dans un atelier, on choisit une base (aspirateur robot, tondeuse, grille-pain, voiture télécommandée, robot démineur, poubelle), puis une arme, un outil et des protections. Pilotage simple à un bouton. Contre l’ordinateur, à deux sur le même clavier ou en ligne avec un code.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Bowlby+One&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -12,15 +12,15 @@
 <canvas id="game" aria-label="Arène de combat"></canvas>
 
 <section id="hud" aria-label="État du duel">
-  <div class="bot red"><p><b id="name0"></b></p><div class="life"><i id="hp0"></i></div><div class="gauges"><span class="arm"><i id="arm0"></i><em>Arme</em></span><span class="turbo" id="turbo0">Turbo</span></div></div>
+  <div class="bot red"><p><b id="name0"></b></p><div class="life"><i id="hp0"></i></div><div class="gauges"><span class="turbo" id="turbo0">Turbo</span></div></div>
   <p id="clock">2:00</p>
-  <div class="bot blue"><p><b id="name1"></b> <span id="who"></span></p><div class="life"><i id="hp1"></i></div><div class="gauges"><span class="arm"><i id="arm1"></i><em>Arme</em></span><span class="turbo" id="turbo1">Turbo</span></div></div>
+  <div class="bot blue"><p><b id="name1"></b> <span id="who"></span></p><div class="life"><i id="hp1"></i></div><div class="gauges"><span class="turbo" id="turbo1">Turbo</span></div></div>
   <div id="tools">
     <button id="mute" type="button">Couper le son</button>
     <button id="pause" type="button">Pause</button>
   </div>
-  <button id="tboost" type="button">Turbo</button>
-  <button id="tfire" type="button">Arme</button>
+  <button id="tboost" type="button"><b id="tname"></b><small>Espace</small></button>
+  <p id="hint" hidden>Approche-toi : ton arme frappe toute seule. <span class="nt">Bouge avec <b>ZQSD</b> ou les <b>flèches</b>, action avec <b>espace</b>.</span><span class="t">Bouge avec le pouce gauche, action avec le bouton rond.</span></p>
   <div id="stick"><i></i></div>
 </section>
 <p id="shout" aria-live="assertive"></p>
@@ -28,7 +28,7 @@
 
 <main id="menu">
   <h1>Bot-tle Royale</h1>
-  <p id="pitch">Deux robots, une cage, deux minutes.</p>
+  <p id="pitch">Choisis une machine, arme-la, envoie-la dans la cage.</p>
   <form id="setup">
     <fieldset id="modes"><legend>Mode</legend>
       <label><input type="radio" name="mode" id="mode-solo" value="solo"><span>Contre l’ordi</span></label>
@@ -55,20 +55,16 @@
     </fieldset>
     <div id="build">
       <div id="tabs" role="group" aria-label="Pièces du robot"></div>
-      <div class="panel" data-tab="type">
-        <fieldset id="robots"><legend>Arme</legend></fieldset>
-        <p id="about"></p>
-      </div>
-      <div id="parts"></div>
+      <div id="panels"></div>
       <dl id="traits"></dl>
       <button id="shuffle" type="button" class="quiet">Montage au hasard</button>
     </div>
     <fieldset id="levels"><legend>Difficulté</legend></fieldset>
     <button id="play" type="submit">Combattre</button>
   </form>
-  <p class="keys solo"><b>ZQSD</b> ou flèches pour rouler, <b>espace</b> ou clic pour l’arme (maintenir pour lancer une lame), <b>Maj</b> pour l’outil, <b>P</b> pour la pause.</p>
-  <p class="keys two">Rouge : <b>ZQSD</b>, arme <b>espace</b>, outil <b>Maj gauche</b>. Bleu : <b>flèches</b>, arme <b>Entrée</b>, outil <b>Maj droite</b>.</p>
-  <p class="keys thumb">Pouce gauche pour rouler, boutons à droite pour l’arme (maintenir pour lancer une lame) et l’outil.</p>
+  <p class="keys solo"><b>ZQSD</b> ou <b>flèches</b> pour bouger, <b>espace</b> pour l’action. Le robot vise et frappe tout seul.</p>
+  <p class="keys two">Rouge : <b>ZQSD</b> et <b>espace</b>. Bleu : <b>flèches</b> et <b>Entrée</b>. Les robots visent et frappent tout seuls.</p>
+  <p class="keys thumb">Glisse le pouce gauche pour bouger, touche le bouton pour l’action. Le robot vise et frappe tout seul.</p>
   <p id="best"></p>
 </main>
 

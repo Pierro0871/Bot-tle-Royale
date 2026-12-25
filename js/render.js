@@ -6,12 +6,12 @@
   const { SIZE, SAWS, HAMMERS } = root.Sim;
   const { rb, cyl, weld, piece, sawBlade, std, MATS } = root.Models;
   const MID = SIZE / 2, PI = Math.PI, HALF = PI / 2, TAU = PI * 2;
-  const NIGHT = '#1a161c', RED = '#dc2f20', BLUE = '#2468d8';
+  const NIGHT = '#1a161c', RED = '#ee3524', BLUE = '#1f6df0';
   const calm = root.matchMedia('(prefers-reduced-motion: reduce)');
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   // Cadrages. L'objectif est toujours plus bas que ce qu'il vise : contre-plongée.
-  const DUEL = { h: 21, look: 47, near: 195, spread: 0.62 };
+  const DUEL = { h: 34, look: 50, near: 205, spread: 0.5 };
   const FACE = { h: 13, look: 31, dist: 158, angle: 0.62 };
 
   function paint(w, h, f) {
@@ -315,6 +315,8 @@
 
     // Accessoires des outils : bulles, câbles, mines.
     const bubble = new T.MeshBasicMaterial({ color: '#58c8ff', transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false });
+    // Anneau de couleur sous chaque robot : on se repère d'un coup d'œil.
+    const rings = [RED, BLUE].map((c) => { const m = new T.Mesh(new T.RingGeometry(52, 57, 48).rotateX(-HALF), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false })); m.renderOrder = 1; scene.add(m); return m; });
     const domes = [0, 1].map(() => { const m = new T.Mesh(new T.IcosahedronGeometry(58, 3), bubble); m.visible = false; scene.add(m); return m; });
     const cables = [0, 1].map(() => { const m = new T.Mesh(cyl(1.5, 1).rotateZ(HALF), MATS.steel); m.visible = false; scene.add(m); return m; });
     const mines = Array.from({ length: 6 }, () => {
@@ -535,12 +537,14 @@
     }
 
     // face : robot filmé de près (menu, résultat), sinon la caméra cadre le duel.
-    // blue : vue derrière le robot bleu ; versus : vue neutre de profil pour deux joueurs ; area : partie visible de l'écran.
+    // blue : arène vue du côté du robot bleu, pour que chaque joueur parte à gauche ; versus : vue de profil ; area : partie visible de l'écran.
+    const view = (versus, blue) => (versus ? HALF : blue ? 0.32 - HALF : HALF + 0.32);
     function draw({ face, versus, blue, alpha, dt, real, area, cut }) {
       clock += dt;
       adapt(real);
       const [a, b] = w.bots.map((r) => drawBot(r, alpha, dt).at);
       drawHazards(dt);
+      rings.forEach((r, i) => { const b = w.bots[i], { at } = bots.get(b); r.visible = !face; r.position.set(at.x, 0.7, at.y); r.scale.setScalar(b.r / 36); });
       drawTools();
       drawParts(dt);
       flash.intensity *= Math.exp(-13 * real);
@@ -555,9 +559,11 @@
         const m = bots.get(face).at;
         Object.assign(goal, m, { th: face.a + FACE.angle, dist: Math.min(300, FACE.dist * Math.max(1, 1.25 / aspect) * (area ? H / area.h : 1)), h: FACE.h, look: FACE.look });
       } else {
-        // De 3/4 derrière le joueur : son adversaire se présente de face.
-        const line = Math.atan2(b.y - a.y, b.x - a.x) + (blue ? 0 : PI), off = versus ? HALF : 1.12;
-        const near = [line - off, line + off].map((t) => cam.th + wrap(t - cam.th)).sort((p, q) => Math.abs(p - cam.th) - Math.abs(q - cam.th))[0];
+        // Angle de 3/4 presque fixe, pour que « haut » reste toujours vers le fond. La caméra ne se
+        // décale un peu que si un robot cache l'autre.
+        const base = view(versus, blue), line = Math.atan2(b.y - a.y, b.x - a.x);
+        const off = Math.atan(Math.tan(line - cam.th)), hidden = Math.max(0, 1 - Math.abs(off) / 0.6);
+        const near = base + (off < 0 ? 1 : -1) * 0.4 * hidden;
         // Recul nécessaire pour que chaque robot tienne dans la largeur, même celui du premier plan.
         const half = Math.tan(eye.fov * PI / 360) * aspect * 0.94, c = Math.cos(cam.th), s = Math.sin(cam.th);
         const need = [a, b].map((r) => { const x = r.x - goal.x, y = r.y - goal.y; return x * c + y * s + (Math.abs(y * c - x * s) + 62) / half; });
@@ -566,8 +572,7 @@
       }
       const k = cut ? 1 : 1 - Math.exp(-(face ? 2.4 : 4) * real);
       for (const f of ['x', 'y', 'dist', 'h', 'look']) cam[f] += (goal[f] - cam[f]) * k;
-      // Au corps à corps l'axe du duel tourne vite : la caméra suit plus mollement.
-      cam.th += wrap(goal.th - cam.th) * (cut ? 1 : 1 - Math.exp(-(face ? 2.4 : 1.5 * Math.min(1, sep / 190)) * real));
+      cam.th += wrap(goal.th - cam.th) * (cut ? 1 : 1 - Math.exp(-(face ? 2.4 : 1.6) * real));
       cam.shake *= Math.exp(-8 * real);
       const j = () => (Math.random() - 0.5) * cam.shake, lim = 345;
       const ex = Math.max(-lim, Math.min(SIZE + lim, cam.x + Math.cos(cam.th) * cam.dist)), ez = Math.max(-lim, Math.min(SIZE + lim, cam.y + Math.sin(cam.th) * cam.dist));
@@ -593,9 +598,9 @@
       lamp.position.set(90, 140, 90);
       m.animate(root.Sim.create({ builds: [build, build] }).bots[0], 0);
       studio.add(new T.HemisphereLight('#e8e4ee', '#5b4c48', 1.3), lamp, m.all);
-      const lens = new T.PerspectiveCamera(26, cv.width / cv.height, 1, 1000);
+      const lens = new T.PerspectiveCamera(build.weapon ? 30 : 23, cv.width / cv.height, 1, 1000);
       lens.position.set(214, 92, 176);
-      lens.lookAt(8, 24, 0);
+      lens.lookAt(build.weapon ? 12 : 0, build.weapon ? 38 : 26, 0);
       gl.setPixelRatio(1);
       gl.setSize(cv.width, cv.height, false);
       gl.render(studio, lens);
@@ -604,7 +609,7 @@
       resize();
     }
 
-    return { cam, resize, reset, event, draw, portrait };
+    return { cam, view, resize, reset, event, draw, portrait };
   }
 
   root.Render = { create };

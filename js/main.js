@@ -1,8 +1,7 @@
 // Boucle de jeu, commandes et interface.
 (function () {
   'use strict';
-  const { ROBOTS, WEAPONS, LEVELS, PARTS, TOOLS, STEP } = Sim;
-  const TYPES = Object.keys(ROBOTS);
+  const { BASES, WEAPONS, LEVELS, PARTS, TOOLS, STEP } = Sim;
   const $ = (id) => document.getElementById(id);
   const body = document.body, cv = $('game');
   let view;
@@ -13,18 +12,19 @@
   }
 
   // Le stockage peut être indisponible (navigation privée, iframe) : le jeu marche sans.
-  const save = { mode: 'solo', red: { type: 'scalpel', move: 'pattes', front: 'pelle', tool: 'grappin' }, blue: { type: 'enclume', move: 'chenilles', front: 'pointes', guard: 'acier' }, foe: 'hasard', level: 'normal', muted: false, duels: 0, wins: 0 };
+  const save = { mode: 'solo', red: { base: 'aspirateur', weapon: 'scie', front: 'pelle', tool: 'turbo' }, blue: { base: 'grillepain', weapon: 'marteau', move: 'pattes' }, foe: 'hasard', level: 'facile', muted: false, duels: 0, wins: 0 };
   try { Object.assign(save, JSON.parse(localStorage.getItem('bot-tle-royale') || '{}')); } catch { /* valeurs par défaut */ }
+  if (!save.lessons) { save.lessons = 1; save.level = 'facile'; } // nouveau pilotage : on repart en douceur
   save.red = Sim.fit(save.red);
   save.blue = Sim.fit(save.blue);
   if (save.foe !== 'choisi') save.foe = 'hasard';
   let side = 'red'; // robot en cours de montage
-  if (!LEVELS[save.level]) save.level = 'normal';
+  if (!LEVELS[save.level]) save.level = 'facile';
   if (!['duo', 'online'].includes(save.mode)) save.mode = 'solo';
   const store = () => { try { localStorage.setItem('bot-tle-royale', JSON.stringify(save)); } catch { /* sans sauvegarde */ } };
 
-  let world, acc = 0, last = 0, cut = true, count = 0, endT = 0, freeze = 0, shoutT = 0;
-  const keys = new Set(), held = { fire: false };
+  let world, acc = 0, last = 0, cut = true, count = 0, endT = 0, freeze = 0, shoutT = 0, hintT = 0;
+  const keys = new Set(), held = { act: false };
   let stick = null, boostTap = false;
   const screen = (s) => { body.dataset.screen = s; };
   const touch = () => body.classList.contains('touch');
@@ -34,13 +34,13 @@
 
   function clearInput() {
     keys.clear();
-    held.fire = boostTap = false;
+    held.act = boostTap = false;
     stick = null;
     $('stick').classList.remove('on');
   }
 
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const chance = () => ({ type: pick(TYPES.filter((t) => t !== save.red.type)), ...Object.fromEntries(Object.keys(PARTS).map((k) => [k, pick(Object.keys(PARTS[k]))])) });
+  const chance = () => ({ ...Object.fromEntries(Object.keys(PARTS).map((k) => [k, pick(Object.keys(PARTS[k]))])) });
   const picksFoe = () => save.foe === 'choisi' || (save.mode === 'duo' && !touch());
 
   function load(builds, humans) {
@@ -75,10 +75,14 @@
     clearInput();
     load(builds, [true, two]);
     world.bots.forEach((b, i) => { $('name' + i).textContent = b.name; });
-    $('tboost').textContent = TOOLS[mine().build.tool].name;
+    $('tname').textContent = TOOLS[mine().build.tool].name;
+    // Les trois premiers duels rappellent les commandes.
+    const learn = save.lessons <= 3 && !two;
+    if (learn) { save.lessons++; store(); }
+    $('hint').hidden = !learn;
+    hintT = 9;
     $('shout').textContent = '';
     count = wait;
-    view.cam.th = Math.PI / 2;
     cut = true;
     screen('play');
     document.activeElement.blur();
@@ -111,7 +115,8 @@
     }
   }
 
-  const FATE = { sol: 'par les scies du sol', pilon: 'sous le pilon', vis: 'par la vis sans fin', paroi: 'contre la paroi', chute: 'en retombant', choc: 'sur un choc', mine: 'sur une mine' };
+  const FATE = { sol: 'par les scies du sol', pilon: 'sous le pilon', vis: 'par la vis sans fin', paroi: 'contre la paroi', chute: 'en retombant', choc: 'sur un choc', mine: 'sur une mine', saut: 'sous un saut', pelle: 'd’un coup de pelle', fourches: 'par les fourches', pointes: 'sur les pointes', grappin: 'par le grappin' };
+  const color = (b) => (b.side ? 'bleu' : 'rouge');
   function finish() {
     const { winner, by, cause } = world.over, duo = versus(), a = mine(), b = world.bots[1 - a.side];
     if (!duo && !net) {
@@ -121,7 +126,7 @@
     }
     $('rtitle').textContent = !winner ? 'Égalité' : duo ? (winner === a ? 'Le rouge gagne' : 'Le bleu gagne') : winner === a ? 'Victoire !' : 'Défaite';
     const loser = winner === a ? b : a;
-    $('rtext').textContent = !winner ? 'Les juges n’ont pas su vous départager.' : by === 'juges' ? `${winner.name} l’emporte sur décision des juges.` : `${loser.name} est hors service, ${FATE[cause] || `achevé par ${winner.name}`}.`;
+    $('rtext').textContent = !winner ? 'Les juges n’ont pas su vous départager.' : by === 'juges' ? `Les juges donnent la victoire au robot ${color(winner)}.` : `Le robot ${color(loser)} est hors service, ${FATE[cause] || (WEAPONS[cause] ? `arme fatale : ${WEAPONS[cause].name.toLowerCase()}` : 'fin du combat')}.`;
     $('rstats').innerHTML = [['Dégâts infligés', Math.round(a.dealt)], ['Dégâts reçus', Math.round(a.maxHp - a.hp)], ['Durée', `${Math.round(Sim.TIME - world.left)} s`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     clearInput();
     Sound.engines(null);
@@ -133,23 +138,22 @@
   // --- Commandes ---------------------------------------------------------------
   // e.code désigne la place de la touche : KeyW est Z sur un clavier français.
   const MAPS = {
-    solo: [{ up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], fire: ['Space'], boost: ['ShiftLeft', 'ShiftRight', 'KeyE'] }],
+    solo: [{ up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], act: ['Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Enter'] }],
     duo: [
-      { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['Space'], boost: ['ShiftLeft', 'KeyE'] },
-      { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Enter', 'NumpadEnter'], boost: ['ShiftRight', 'Numpad0'] },
+      { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], act: ['Space', 'ShiftLeft', 'KeyE'] },
+      { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], act: ['Enter', 'NumpadEnter', 'ShiftRight', 'Numpad0'] },
     ],
   };
 
   function readInput() {
-    const c = -Math.cos(view.cam.th), s = -Math.sin(view.cam.th); // vers le fond de l'écran
+    const th = view.view(versus(), !!net && !net.host), c = -Math.cos(th), s = -Math.sin(th); // vers le fond de l'écran
     MAPS[versus() ? 'duo' : 'solo'].forEach((map, n) => {
       const i = (n ? world.bots[n] : mine()).input, on = (k) => map[k].some((code) => keys.has(code));
       let side = on('right') - on('left'), ahead = on('up') - on('down');
       if (n === 0 && stick) { side = stick.dx; ahead = -stick.dy; }
       i.mx = c * ahead - s * side;
       i.my = s * ahead + c * side;
-      i.fire = on('fire') || (n === 0 && held.fire);
-      i.boost = on('boost') || (n === 0 && boostTap);
+      i.boost = on('act') || (n === 0 && (held.act || boostTap));
     });
     boostTap = false;
     if (net && net.host) world.bots[1].input = net.foeInput();
@@ -242,8 +246,7 @@
     if (body.dataset.screen !== 'play') return;
     e.preventDefault();
     if (e.pointerType !== 'touch') {
-      if (e.button === 0) held.fire = true;
-      if (e.button === 2) boostTap = true;
+      if (e.button === 0) held.act = true;
       return;
     }
     if (stick) return;
@@ -263,7 +266,7 @@
     $('stick').firstElementChild.style.transform = `translate(${stick.dx * 50}px,${stick.dy * 50}px)`;
   });
   const release = (e) => {
-    if (e.pointerType !== 'touch') held.fire = false;
+    if (e.pointerType !== 'touch') held.act = false;
     else if (stick && stick.id === e.pointerId) {
       stick = null;
       $('stick').classList.remove('on');
@@ -271,10 +274,8 @@
   };
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
-  $('tfire').addEventListener('pointerdown', (e) => { $('tfire').setPointerCapture(e.pointerId); held.fire = true; });
-  for (const t of ['pointerup', 'pointercancel']) $('tfire').addEventListener(t, () => { held.fire = false; });
   $('tboost').addEventListener('pointerdown', () => { boostTap = true; });
-  for (const id of ['tfire', 'tboost']) $(id).addEventListener('contextmenu', (e) => e.preventDefault());
+  $('tboost').addEventListener('contextmenu', (e) => e.preventDefault());
 
   // --- Boucle ------------------------------------------------------------------
   function hud() {
@@ -283,26 +284,25 @@
     text('clock', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
     $('clock').classList.toggle('hot', t <= 15);
     world.bots.forEach((b, i) => {
-      const g = WEAPONS[ROBOTS[b.type].weapon], ready = g.range ? b.fuel : g.spins ? b.spin : b.hold > 0 ? 1 : 1 - b.cool / g.cool;
-      $('hp' + i).style.width = `${(b.hp / b.maxHp) * 100}%`;
-      $('arm' + i).style.width = `${ready * 100}%`;
-      $('arm' + i).parentElement.classList.toggle('ready', ready > 0.95);
       const t = TOOLS[b.build.tool], left = b.uses;
+      $('hp' + i).style.width = `${(b.hp / b.maxHp) * 100}%`;
       text('turbo' + i, left < Infinity ? `${t.name} ×${left}` : t.name);
       $('turbo' + i).classList.toggle('ready', b.toolCd === 0 && left > 0);
     });
-    $('tboost').disabled = mine().toolCd > 0 || mine().uses <= 0;
+    const me = mine(), tool = TOOLS[me.build.tool];
+    $('tboost').classList.toggle('ready', me.toolCd === 0 && me.uses > 0);
+    $('tboost').style.setProperty('--fill', me.uses > 0 ? 1 - me.toolCd / tool.cool : 0);
   }
 
   // Au menu, le robot en montage montre son arme et sa pièce avant.
   function show(now, dt) {
-    const b = world.bots[side === 'red' ? 0 : 1], g = WEAPONS[ROBOTS[b.type].weapon], t = (now / 1000) % 2.6;
+    const b = world.bots[side === 'red' ? 0 : 1], g = b.gun, t = (now / 1000) % 2.6;
     b.frontCd = t > 1.5 && t < 1.9 ? 1 : 0;
     b.firing = !!g.range && t < 0.9;
     if (g.range) return;
     if (g.spins) b.spin = Math.min(1, b.spin + dt);
     else b.act = t < 0.5 ? t : -1;
-    b.hold = b.type === 'machoire' && t > 0.2 && t < 1 ? 1 : 0;
+    b.hold = b.build.weapon === 'pince' && t > 0.2 && t < 1 ? 1 : 0;
   }
 
   function frame(now) {
@@ -346,6 +346,7 @@
       if (s === 'play') Sound.engines(world);
       if (world.over && s === 'play' && (endT += real) > 2.6) finish();
       hud();
+      if (!$('hint').hidden && count <= 0 && (hintT -= real) <= 0) $('hint').hidden = true;
     }
     if (shoutT > 0 && (shoutT -= real) <= 0) $('shout').textContent = '';
 
@@ -366,43 +367,57 @@
 
   // --- Interface ---------------------------------------------------------------
   const radio = (name, id, inner) => `<label><input type="radio" name="${name}" id="${name}-${id}" value="${id}"${save[name] === id ? ' checked' : ''}><span>${inner}</span></label>`;
-  $('robots').insertAdjacentHTML('beforeend', TYPES.map((id) => radio('type', id, `<canvas width="240" height="150"></canvas><b>${ROBOTS[id].name}</b><small>${ROBOTS[id].arm}</small>`)).join(''));
+  const cards = (k) => Object.entries(PARTS[k]).map(([id, p]) => radio(k, id, `<canvas width="240" height="160"></canvas><b>${p.name}</b>`)).join('');
+  const rows = (k) => Object.entries(PARTS[k]).map(([id, p]) => radio(k, id, `<b>${p.name}</b><small>${p.desc}</small>`)).join('');
+  const chips = (k, title) => `<fieldset class="chips"><legend>${title}</legend>${Object.entries(PARTS[k]).map(([id, p]) => radio(k, id, p.name)).join('')}</fieldset><p class="about" id="about-${k}"></p>`;
+  const TABS = {
+    base: ['Base', `<fieldset class="cards"><legend>Base</legend>${cards('base')}</fieldset><p class="about" id="about-base"></p>`],
+    weapon: ['Arme', `<fieldset class="cards"><legend>Arme</legend>${cards('weapon')}</fieldset><p class="about" id="about-weapon"></p>`],
+    tool: ['Action', `<fieldset class="rows"><legend>Action</legend>${rows('tool')}</fieldset>`],
+    extra: ['Options', chips('move', 'Pour avancer') + chips('front', 'À l’avant') + chips('guard', 'Protection')],
+  };
   $('levels').insertAdjacentHTML('beforeend', Object.entries(LEVELS).map(([id, l]) => radio('level', id, l.name)).join(''));
-  const SLOTS = { move: 'Mobilité', front: 'Avant', guard: 'Protection', tool: 'Outil' };
-  $('parts').innerHTML = Object.keys(SLOTS).map((k) => `<fieldset class="panel" data-tab="${k}"><legend>${SLOTS[k]}</legend>${Object.entries(PARTS[k]).map(([id, p]) => radio(k, id, `<b>${p.name}</b><small>${p.desc}</small>`)).join('')}</fieldset>`).join('');
-  $('tabs').innerHTML = Object.entries({ type: 'Arme', ...SLOTS }).map(([k, label]) => `<button type="button" data-tab="${k}">${label}<small></small></button>`).join('');
+  $('panels').innerHTML = Object.entries(TABS).map(([k, [, html]]) => `<div class="panel" data-tab="${k}">${html}</div>`).join('');
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, [label]]) => `<button type="button" data-tab="${k}">${label}</button>`).join('');
+  let tab = 'base';
   const openTab = (k) => {
+    tab = k;
     for (const el of document.querySelectorAll('.panel')) el.hidden = el.dataset.tab !== k;
     for (const el of $('tabs').children) el.setAttribute('aria-pressed', el.dataset.tab === k);
+    paintCards();
   };
+  // Les vignettes montrent le vrai robot : chaque arme apparaît sur la base choisie.
+  const drawn = {};
+  function paintCards() {
+    if (tab !== 'base' && tab !== 'weapon') return;
+    const build = save[side], sign = side + (tab === 'weapon' ? build.base : '');
+    if (drawn[tab] === sign) return;
+    drawn[tab] = sign;
+    for (const id in PARTS[tab]) view.portrait($(`${tab}-${id}`).nextElementSibling.firstElementChild, tab === 'base' ? { base: id, weapon: null, move: 'roues' } : { base: build.base, weapon: id, move: 'roues' }, side === 'blue');
+  }
   $('tabs').onclick = (e) => { const t = e.target.closest('button'); if (t) openTab(t.dataset.tab); };
-  openTab('type');
   $('mode-' + save.mode).checked = true;
   $('foe-' + save.foe).checked = true;
 
-  const top = (k) => Math.max(...TYPES.map((t) => ROBOTS[t][k])) * 1.1;
-  let drawn = null;
+  const top = (k) => Math.max(...Object.values(BASES).map((b) => b[k])) * 1.1;
   const sync = () => {
     body.classList.toggle('duo', save.mode === 'duo');
     netUi();
     body.classList.toggle('blueside', side === 'blue');
     body.classList.toggle('picks', side === 'red' || picksFoe());
-    if (drawn !== side) for (const t of TYPES) view.portrait($('type-' + t).nextElementSibling.firstElementChild, Sim.fit(t), side === 'blue');
-    drawn = side;
     const build = save[side], q = Sim.stats(build);
-    for (const el of $('tabs').children) {
-      const k = el.dataset.tab;
+    for (const k in PARTS) {
       $(`${k}-${build[k]}`).checked = true;
-      el.lastElementChild.textContent = k === 'type' ? ROBOTS[build.type].name : PARTS[k][build[k]].name.split(' ')[0];
+      if ($('about-' + k)) $('about-' + k).textContent = `${PARTS[k][build[k]].desc}.`;
     }
-    $('about').textContent = `${ROBOTS[build.type].desc}.`;
-    $('traits').innerHTML = [['Blindage', q.hp / top('hp')], ['Vitesse', q.speed / top('speed')], ['Masse', q.mass / top('mass')]].map(([k, v]) => `<div><dt>${k}</dt><dd><i style="width:${Math.min(100, v * 100)}%"></i></dd></div>`).join('');
+    paintCards();
+    $('traits').innerHTML = [['Résistance', q.hp / top('hp')], ['Vitesse', q.speed / top('speed')], ['Masse', q.mass / top('mass')]].map(([k, v]) => `<div><dt>${k}</dt><dd><i style="width:${Math.min(100, v * 100)}%"></i></dd></div>`).join('');
   };
   $('setup').addEventListener('change', ({ target: { name, value } }) => {
     if (!name) return;
     if (name === 'mode') { leave(); side = 'red'; $('side-red').checked = true; }
     if (name === 'side') side = value;
-    else if (name === 'type' || PARTS[name]) save[side][name] = value;
+    else if (PARTS[name]) save[side][name] = value;
     else save[name] = value;
     store();
     sync();
@@ -429,6 +444,7 @@
   $('back').onclick = menu;
 
   showMute();
+  openTab('base');
   sync();
   new ResizeObserver(view.resize).observe(cv);
   menu();

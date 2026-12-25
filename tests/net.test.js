@@ -25,7 +25,7 @@ function table({ delay = 0.08, loss = 0.1, seed = 3 } = {}) {
     } } });
     return me;
   };
-  const h = side(true, { type: 'scalpel', tool: 'mine' }), g = side(false, { type: 'rouleau', tool: 'turbo' });
+  const h = side(true, { weapon: 'scie', tool: 'mine' }), g = side(false, { weapon: 'tambour', tool: 'turbo' });
   const tick = (act = () => {}, up = true) => {
     t += Sim.STEP;
     for (const m of mail.filter((m) => m.at <= t)) { mail.splice(mail.indexOf(m), 1); ears[m.to]([{ id: m.id, data: JSON.parse(m.text) }]); }
@@ -49,7 +49,7 @@ test('le duel ne démarre que quand les deux joueurs sont prêts', () => {
   assert.equal(T.h.w, undefined);
   T.g.d.ready();
   until(T, () => T.h.w && T.g.w, undefined, 120);
-  assert.equal(T.g.w.bots[1].type, 'rouleau');
+  assert.equal(T.g.w.bots[1].build.weapon, 'tambour');
 });
 
 test('malgré délai et pertes, l’invité voit le même combat', () => {
@@ -106,13 +106,13 @@ test('un créateur muet est signalé, puis déclaré parti', () => {
 });
 
 test('des données malveillantes ne cassent rien', () => {
-  const w = Sim.create({ builds: ['scalpel', 'enclume'] });
+  const w = Sim.create({ builds: ['scie', 'marteau'] });
   for (const s of [null, 5, {}, { b: [1, 2] }, { b: [[[1e999, 'x']], [null]] }, { b: [[[]], [[]]], m: [[9, 'x'], 3], h: [1, 2], o: [7, {}, {}] }]) Net.apply(w, s, 0.1);
   for (const b of w.bots) for (const k of ['x', 'y', 'hp', 'a']) assert.ok(Number.isFinite(b[k]));
   Sim.step(w);
-  assert.equal(Sim.fit({ type: 'constructor', move: '__proto__', tool: 'toString' }).type, 'scalpel');
+  assert.equal(Sim.fit({ weapon: 'constructor', move: '__proto__', tool: 'toString' }).weapon, 'scie');
   assert.equal(Sim.fit({ tool: 'toString' }).tool, 'turbo');
-  assert.equal(Sim.fit(null).type, 'scalpel');
+  assert.equal(Sim.fit(null).weapon, 'scie');
 });
 
 test('le serveur relaie à deux, refuse le troisième et protège les fichiers', async (t) => {
@@ -140,12 +140,12 @@ test('le serveur relaie à deux, refuse le troisième et protège les fichiers',
 
 test('un code inconnu est signalé, un troisième joueur est refusé', () => {
   let t = 0, ear;
-  const join = () => Net.duel({ link: { id: 'moi', send() {}, listen: (f) => { ear = f; }, close() {} }, host: false, build: () => 'scalpel', now: () => t, on: { change() {}, start() {} } });
+  const join = () => Net.duel({ link: { id: 'moi', send() {}, listen: (f) => { ear = f; }, close() {} }, host: false, build: () => 'scie', now: () => t, on: { change() {}, start() {} } });
   const a = join();
   t = 9;
   a.update();
   assert.equal(a.status, 'nobody');
   const b = join();
-  ear([{ id: 'h', data: { v: 1, role: 'host', with: 'autre', n: 1 } }]);
+  ear([{ id: 'h', data: { v: 2, role: 'host', with: 'autre', n: 1 } }]);
   assert.equal(b.status, 'full');
 });

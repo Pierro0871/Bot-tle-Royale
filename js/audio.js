@@ -52,7 +52,7 @@
     const t = ctx.currentTime;
     motors.forEach(({ blade, wheels }, i) => {
       const b = w && w.bots[i], on = b && b.hp > 0, v = on ? Math.hypot(b.vx, b.vy) : 0;
-      blade.o.frequency.setTargetAtTime(60 + (b ? b.spin : 0) * (b && b.type === 'scalpel' ? 420 : 210), t, 0.05);
+      blade.o.frequency.setTargetAtTime(60 + (b ? b.spin : 0) * (b && b.build.weapon === 'scie' ? 420 : 210), t, 0.05);
       blade.g.gain.setTargetAtTime(on ? b.spin * 0.13 : 0, t, 0.05);
       wheels.o.frequency.setTargetAtTime(45 + v * 0.28, t, 0.05);
       wheels.g.gain.setTargetAtTime(Math.min(0.06, v * 0.0003), t, 0.05);

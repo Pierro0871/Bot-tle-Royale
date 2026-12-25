@@ -11,24 +11,21 @@
   const TIME = 120;
   const GRAVITY = 1100;
 
-  // reach : distance du centre du robot au centre de son arme ; wr : rayon touché par l'arme.
-  const ROBOTS = {
-    cyclone: { name: 'Cyclone', arm: 'Barre rotative', desc: 'Lance sa barre, puis cogne très fort', weapon: 'barre', hp: 100, speed: 250, turn: 4.4, mass: 1, r: 36, reach: 42, wr: 27 },
-    scalpel: { name: 'Scalpel', arm: 'Scie circulaire', desc: 'Découpe tant que la lame touche', weapon: 'scie', hp: 112, speed: 285, turn: 5.2, mass: 1, r: 35, reach: 46, wr: 17 },
-    rouleau: { name: 'Rouleau', arm: 'Tambour denté', desc: 'Mord et projette en l’air', weapon: 'tambour', hp: 106, speed: 265, turn: 4.8, mass: 1.05, r: 36, reach: 38, wr: 18 },
-    enclume: { name: 'Enclume', arm: 'Marteau', desc: 'Lent, blindé, frappe par le dessus', weapon: 'marteau', hp: 128, speed: 225, turn: 4.2, mass: 1.35, r: 38, reach: 58, wr: 20 },
-    catapulte: { name: 'Catapulte', arm: 'Vérin retourneur', desc: 'Retourne l’adversaire comme une crêpe', weapon: 'verin', hp: 100, speed: 300, turn: 5, mass: 1.2, r: 37, reach: 40, wr: 15 },
-    machoire: { name: 'Mâchoire', arm: 'Pince hydraulique', desc: 'Attrape, broie et traîne vers les pièges', weapon: 'pince', hp: 124, speed: 255, turn: 4.8, mass: 1.25, r: 37, reach: 44, wr: 15 },
-    brasier: { name: 'Brasier', arm: 'Lance-flammes', desc: 'Brûle à distance, mais son réservoir se vide vite', weapon: 'flamme', hp: 112, speed: 255, turn: 4.8, mass: 1.1, r: 36, reach: 46, wr: 15 },
-    vrille: { name: 'Vrille', arm: 'Foreuse à piston', desc: 'Perce le blindage, même de face', weapon: 'foret', hp: 118, speed: 260, turn: 4.6, mass: 1.2, r: 36, reach: 62, wr: 13 },
-    toupie: { name: 'Toupie', arm: 'Coque tournante', desc: 'Frappe de tous les côtés à la fois', weapon: 'coque', hp: 108, speed: 235, turn: 4.4, mass: 1.1, r: 37, reach: 0, wr: 44 },
+  // right : temps pour se redresser après un retournement (1 = normal).
+  const BASES = {
+    aspirateur: { name: 'Aspirateur', desc: 'Rond et plat : il se redresse vite et pivote bien', hp: 104, speed: 285, turn: 6, mass: 1, r: 35, right: 0.6 },
+    tondeuse: { name: 'Tondeuse', desc: 'Solide et équilibrée, parfaite pour débuter', hp: 116, speed: 262, turn: 4.8, mass: 1.15, r: 38 },
+    grillepain: { name: 'Grille-pain', desc: 'Petit et nerveux, difficile à toucher', hp: 102, speed: 312, turn: 6, mass: 0.9, r: 32 },
+    voiture: { name: 'Voiture télécommandée', desc: 'La plus rapide, mais la plus fragile', hp: 96, speed: 345, turn: 5, mass: 0.95, r: 36 },
+    demineur: { name: 'Robot démineur', desc: 'Un petit char : lent, lourd et très résistant', hp: 128, speed: 225, turn: 4.2, mass: 1.4, r: 39 },
+    poubelle: { name: 'Poubelle', desc: 'Encaisse beaucoup, mais met du temps à se relever', hp: 124, speed: 250, turn: 4.8, mass: 1.1, r: 34, right: 1.4 },
   };
 
-  // Pièces d'atelier. speed, turn, mass, hp multiplient les valeurs du robot.
+  // Pièces d'atelier. speed, turn, mass, hp multiplient les valeurs de la base.
   const MOVES = {
     roues: { name: 'Roues', desc: 'Vives et simples' },
     chenilles: { name: 'Chenilles', desc: 'Encaissent les chocs sans reculer', speed: 0.9, turn: 0.9, push: 0.55, mass: 1.1 },
-    pattes: { name: 'Pattes d’araignée', desc: 'Marchent de côté, enjambent les scies', speed: 0.8, hp: 0.92, strafe: true, hazard: 0.35, right: 0.55 },
+    pattes: { name: 'Pattes d’araignée', desc: 'Aussi vives de côté que tout droit, enjambent les scies', speed: 0.86, hp: 0.92, strafe: true, hazard: 0.35, right: 0.55 },
   };
   const FRONTS = {
     aucun: { name: 'Rien', desc: 'Plus léger, plus rapide', speed: 1.07 },
@@ -52,35 +49,35 @@
     soin: { name: 'Réparation', desc: 'Répare la coque, deux fois par combat', cool: 6, uses: 2, heal: 15 },
     mine: { name: 'Mines', desc: 'Pose une mine derrière toi', cool: 5, dmg: 9 },
   };
-  const PARTS = { move: MOVES, front: FRONTS, guard: GUARDS, tool: TOOLS };
-  const STOCK = { type: 'scalpel', move: 'roues', front: 'aucun', guard: 'aucune', tool: 'turbo' };
+  // up : temps pour lancer l'arme ; dmg : dégâts à pleine puissance (par seconde si dps).
+  // reach : distance du centre du robot au centre de l'arme ; wr : rayon touché.
+  const WEAPONS = {
+    scie: { name: 'Scie circulaire', desc: 'Découpe tant que la lame touche', reach: 46, wr: 17, spins: true, up: 0.45, dps: 17.5 },
+    marteau: { name: 'Marteau', desc: 'Frappe par le dessus et assomme', reach: 56, wr: 20, cool: 1.1, delay: 0.14, dmg: 20, push: 90, stun: 0.3 },
+    barre: { name: 'Barre rotative', desc: 'Prend de la vitesse, puis cogne très fort', reach: 44, wr: 26, spins: true, up: 4, dmg: 8.5, push: 460, lift: 190, recoil: 230 },
+    pince: { name: 'Pince', desc: 'Attrape l’autre, le broie et le traîne', reach: 44, wr: 15, cool: 2.4, delay: 0.08, dmg: 6, dps: 16, hold: 1.7 },
+    flamme: { name: 'Lance-flammes', desc: 'Brûle à distance, par courtes salves', reach: 46, wr: 15, range: 170, cone: 0.4, dps: 11.5, burn: 2.5, empty: 2, fill: 3.2 },
+    tambour: { name: 'Tambour denté', desc: 'Mord et projette en l’air', reach: 38, wr: 18, spins: true, up: 2.8, dmg: 6.5, push: 250, lift: 300, recoil: 110 },
+    verin: { name: 'Vérin', desc: 'Retourne l’autre comme une crêpe', reach: 42, wr: 15, cool: 2.4, delay: 0.05, dmg: 4, push: 240, lift: 480 },
+    foret: { name: 'Foreuse', desc: 'Perce le blindage, même de face', reach: 58, wr: 13, cool: 1.25, delay: 0.12, dmg: 19, push: 190, pierce: true },
+    coque: { name: 'Couronne', desc: 'Un anneau de dents qui frappe tout autour', reach: 0, wr: 46, spins: true, around: true, up: 3.6, dmg: 10, push: 420, lift: 170, recoil: 330 },
+  };
 
-  // Complète un montage (ou un simple nom de robot) et remplace les pièces inconnues.
+  const PARTS = { base: BASES, weapon: WEAPONS, move: MOVES, front: FRONTS, guard: GUARDS, tool: TOOLS };
+  const STOCK = { base: 'aspirateur', weapon: 'scie', move: 'roues', front: 'aucun', guard: 'aucune', tool: 'turbo' };
+
+  // Complète un montage (ou un simple nom d'arme) et remplace les pièces inconnues.
   function fit(build) {
-    const b = { ...STOCK, ...(typeof build === 'string' ? { type: build } : build) };
-    if (!Object.hasOwn(ROBOTS, b.type)) b.type = STOCK.type;
-    for (const k in PARTS) if (!Object.hasOwn(PARTS[k], b[k])) b[k] = STOCK[k];
-    return { type: b.type, move: b.move, front: b.front, guard: b.guard, tool: b.tool };
+    const b = { ...STOCK, ...(typeof build === 'string' ? { weapon: build } : build) }, out = {};
+    for (const k in PARTS) out[k] = Object.hasOwn(PARTS[k], b[k]) ? b[k] : STOCK[k];
+    return out;
   }
 
   function stats(build) {
-    const c = ROBOTS[build.type], parts = Object.keys(PARTS).map((k) => PARTS[k][build[k]]);
+    const parts = ['base', 'move', 'front', 'guard'].map((k) => PARTS[k][build[k]]);
     const all = (k) => parts.reduce((v, p) => v * (p[k] || 1), 1);
-    return { hp: Math.round(c.hp * all('hp')), speed: c.speed * all('speed'), turn: c.turn * all('turn'), mass: c.mass * all('mass'), push: all('push'), right: all('right') };
+    return { hp: Math.round(all('hp')), speed: all('speed'), turn: all('turn'), mass: all('mass'), push: all('push'), right: all('right') };
   }
-
-  // up : temps pour lancer l'arme ; dmg : dégâts à pleine puissance (par seconde si dps).
-  const WEAPONS = {
-    barre: { spins: true, up: 3.6, dmg: 10, push: 460, lift: 190, recoil: 230 },
-    tambour: { spins: true, up: 3, dmg: 5.5, push: 250, lift: 300, recoil: 110 },
-    scie: { spins: true, up: 0.45, dps: 17.5 },
-    marteau: { cool: 1.15, delay: 0.14, dmg: 18, push: 90, stun: 0.3 },
-    verin: { cool: 2.4, delay: 0.05, dmg: 4, push: 240, lift: 480 },
-    pince: { cool: 2.4, delay: 0.08, dmg: 4, dps: 13, hold: 1.7 },
-    flamme: { range: 170, cone: 0.4, dps: 15, burn: 3, empty: 2.2, fill: 3 },
-    foret: { cool: 1.4, delay: 0.12, dmg: 18, push: 190, pierce: true },
-    coque: { spins: true, around: true, up: 3.6, dmg: 10, push: 420, lift: 170, recoil: 330 },
-  };
 
   // dmg : dégâts reçus par le joueur contre l'ordinateur.
   const LEVELS = {
@@ -107,12 +104,12 @@
   }
 
   // builds : montages [rouge, bleu] ; humans : lesquels sont joués par une personne.
-  function create({ seed = 1, builds = ['cyclone', 'enclume'], humans = [true, false], level = 'normal' } = {}) {
+  function create({ seed = 1, builds = ['scie', 'marteau'], humans = [true, false], level = 'normal' } = {}) {
     const w = { rng: mulberry(seed), time: 0, left: TIME, level: LEVELS[level], events: [], over: null, bots: [], mines: [] };
     builds.forEach((raw, i) => {
-      const build = fit(raw), { type } = build, c = ROBOTS[type], q = stats(build), x = MID + (i ? 270 : -270), a = i ? Math.PI : 0;
+      const build = fit(raw), c = BASES[build.base], q = stats(build), x = MID + (i ? 215 : -215), a = i ? Math.PI : 0;
       w.bots.push({
-        side: i, type, build, name: c.name, human: humans[i], r: c.r, hp: q.hp, maxHp: q.hp,
+        side: i, build, gun: WEAPONS[build.weapon], name: c.name, human: humans[i], r: c.r, hp: q.hp, maxHp: q.hp,
         speed: q.speed, turn: q.turn, mass: q.mass, push: q.push, right: q.right,
         x, y: MID, z: 0, a, px: x, py: MID, pz: 0, pa: a, vx: 0, vy: 0, vz: 0, av: 0,
         spin: 0, cool: 0, act: -1, struck: false, hitCd: 0, hold: 0, held: false,
@@ -132,14 +129,13 @@
   const fighting = (b) => b.z < 6 && !b.flipped && b.stun <= 0 && !b.held && b.perch <= 0;
 
   function tip(b) {
-    const c = ROBOTS[b.type];
-    return { x: b.x + Math.cos(b.a) * c.reach, y: b.y + Math.sin(b.a) * c.reach };
+    return { x: b.x + Math.cos(b.a) * b.gun.reach, y: b.y + Math.sin(b.a) * b.gun.reach };
   }
 
   // L'arme de b touche-t-elle f ?
   function touches(b, f, extra = 0) {
     const p = tip(b);
-    return f.z < 34 && Math.hypot(p.x - f.x, p.y - f.y) < ROBOTS[b.type].wr + f.r + extra;
+    return f.z < 34 && Math.hypot(p.x - f.x, p.y - f.y) < b.gun.wr + f.r + extra;
   }
 
   // Blindage : épais devant, fin derrière. (x, y) est l'origine du coup.
@@ -183,7 +179,7 @@
   }
 
   function stepWeapon(w, b, f) {
-    const c = ROBOTS[b.type], g = WEAPONS[c.weapon], ok = fighting(b);
+    const g = b.gun, kind = b.build.weapon, ok = fighting(b);
     let p = tip(b), cos = Math.cos(b.a), sin = Math.sin(b.a);
     b.cool = Math.max(0, b.cool - STEP);
     b.hitCd = Math.max(0, b.hitCd - STEP);
@@ -207,7 +203,7 @@
         b.hitCd = 0.1;
         hurt(w, f, g.dps * 0.1 * b.spin * armour(f, p.x, p.y), b, 'scie', p.x, p.y);
       } else if (b.spin > 0.25 && b.hitCd <= 0) {
-        const k = b.spin, side = c.weapon === 'barre' || g.around ? 0.6 : 0;
+        const k = b.spin, side = kind === 'barre' || g.around ? 0.6 : 0;
         b.hitCd = 0.4;
         b.spin *= 0.25;
         knock(f, (cos - sin * side) * g.push * k, (sin + cos * side) * g.push * k);
@@ -215,7 +211,7 @@
         toss(f, g.lift * k);
         knock(b, -cos * g.recoil * k, -sin * g.recoil * k);
         b.av -= side * 9 * k;
-        hurt(w, f, g.dmg * k * k * armour(f, p.x, p.y), b, c.weapon, p.x, p.y);
+        hurt(w, f, g.dmg * k * k * armour(f, p.x, p.y), b, kind, p.x, p.y);
       }
       return;
     }
@@ -234,7 +230,7 @@
 
     if (b.hold > 0) {
       b.hold -= STEP;
-      const d = c.reach + f.r * 0.72;
+      const d = g.reach + f.r * 0.72;
       f.x += (b.x + cos * d - f.x) * 0.3;
       f.y += (b.y + sin * d - f.y) * 0.3;
       f.vx = b.vx;
@@ -253,7 +249,7 @@
       if (!b.struck && b.act >= g.delay) {
         b.struck = true;
         const hit = ok && touches(b, f);
-        w.events.push({ type: 'strike', bot: b, hit, x: p.x, y: p.y, weapon: c.weapon });
+        w.events.push({ type: 'strike', bot: b, hit, x: p.x, y: p.y, weapon: kind });
         if (hit) {
           knock(f, cos * (g.push || 0), sin * (g.push || 0));
           f.spin *= 0.45; // un choc franc freine l'arme rotative adverse
@@ -261,7 +257,7 @@
           if (g.lift) toss(f, g.lift / Math.sqrt(f.mass));
           if (g.hold && f.z < 6) { b.hold = g.hold; b.hitCd = 0.2; f.held = true; if (f.hold > 0) release(f, b); }
           // Le marteau tombe sur le toit : le blindage avant ne protège pas.
-          hurt(w, f, g.dmg * (c.weapon === 'marteau' ? 1 : g.pierce ? Math.max(1, armour(f, p.x, p.y)) : armour(f, p.x, p.y)), b, c.weapon, p.x, p.y);
+          hurt(w, f, g.dmg * (kind === 'marteau' ? 1 : g.pierce ? Math.max(1, armour(f, p.x, p.y)) : armour(f, p.x, p.y)), b, kind, p.x, p.y);
         }
       }
       if (b.act > 0.5) b.act = -1;
@@ -269,7 +265,7 @@
       b.act = 0;
       b.struck = false;
       b.cool = g.cool;
-      w.events.push({ type: 'swing', bot: b, weapon: c.weapon, x: b.x, y: b.y });
+      w.events.push({ type: 'swing', bot: b, weapon: kind, x: b.x, y: b.y });
     }
   }
 
@@ -337,38 +333,27 @@
     b.stun = Math.max(0, b.stun - STEP);
     b.flash = Math.max(0, b.flash - STEP);
     const cos = Math.cos(b.a), sin = Math.sin(b.a);
-    let thrust = 0, spin = 0;
     const can = fighting(b) && b.hp > 0;
-    const m = Math.min(1, Math.hypot(i.mx, i.my));
     if (can && i.boost && b.toolCd <= 0 && b.uses > 0) useTool(w, b, f);
-    if (strafe) {
-      // Pattes : le corps fait toujours face, la marche va dans n'importe quel sens.
-      if (b.z > 0) return;
-      if (can) spin = clamp(turnTo(Math.atan2(f.y - b.y, f.x - b.x), b.a) * 8, -b.turn, b.turn) * (b.hold > 0 ? 0.6 : 1);
-      b.av += (spin - b.av) * (can ? 0.2 : 0.05);
-      const fast = b.boostT > 0 ? 2 : b.hold > 0 ? 0.7 : 1, k = 1 - Math.exp(-(can ? (b.boostT > 0 ? 14 : 6) : 2.5) * STEP);
-      const go = can && m > 0.1 ? b.speed * fast / Math.max(1, Math.hypot(i.mx, i.my)) : 0;
-      b.vx += (i.mx * go - b.vx) * k;
-      b.vy += (i.my * go - b.vy) * k;
-      return;
-    }
-    if (can && m > 0.1) {
-      let diff = turnTo(Math.atan2(i.my, i.mx), b.a), dir = 1;
-      const facing = Math.abs(turnTo(Math.atan2(f.y - b.y, f.x - b.x), b.a)) < 1;
-      // Marche arrière : reculer face à l'adversaire garde l'arme pointée sur lui.
-      if (Math.abs(diff) > 1.95 && facing) { diff = turnTo(diff + Math.PI, 0); dir = -0.8; }
-      spin = clamp(diff * 9, -b.turn, b.turn);
-      thrust = dir * b.speed * m * Math.max(0, Math.cos(diff));
-    }
-    if (b.boostT > 0 && can) thrust = (thrust < 0 ? -1 : 1) * b.speed * 2;
-    if (b.hold > 0) { thrust *= 0.7; spin *= 0.6; }
     if (b.z > 0) return;
-    b.av += (spin - b.av) * (can ? 0.2 : 0.05);
-    let fwd = b.vx * cos + b.vy * sin, lat = -b.vx * sin + b.vy * cos;
-    fwd += (thrust - fwd) * (1 - Math.exp(-(can ? (b.boostT > 0 ? 14 : 5) : 2.5) * STEP));
-    lat *= Math.exp(-(can ? 7 : 2.5) * STEP);
-    b.vx = fwd * cos - lat * sin;
-    b.vy = fwd * sin + lat * cos;
+    // Le robot va où on lui dit. De loin il regarde sa route ; de près il se tourne seul vers
+    // l'adversaire, mais lentement : lui tourner autour permet de frapper son dos.
+    const m = Math.min(1, Math.hypot(i.mx, i.my)), dx = f.x - b.x, dy = f.y - b.y, near = m < 0.1 || Math.hypot(dx, dy) < 260;
+    const want = turnTo(near ? Math.atan2(dy, dx) : Math.atan2(i.my, i.mx), b.a);
+    const rate = b.turn * (b.hold > 0 ? 0.35 : near ? 0.62 : 1);
+    b.av += ((can ? clamp(want * 9, -rate, rate) : 0) - b.av) * (can ? 0.2 : 0.05);
+    const boost = b.boostT > 0 && can, go = can && (m > 0.1 || boost);
+    const len = Math.max(1, Math.hypot(i.mx, i.my)), ux = m > 0.1 ? i.mx / len : cos, uy = m > 0.1 ? i.my / len : sin;
+    // Roues et chenilles perdent de la vitesse de côté, pas les pattes.
+    const side = strafe ? 1 : 1 - 0.22 * Math.abs(uy * cos - ux * sin);
+    const v = go ? b.speed * side * (boost ? 2 : b.hold > 0 ? 0.7 : 1) : 0, k = 1 - Math.exp(-(can ? (boost ? 14 : strafe ? 9 : 6) : 2.5) * STEP);
+    b.vx += (ux * v - b.vx) * k;
+    b.vy += (uy * v - b.vy) * k;
+  }
+
+  // L'arme d'un joueur se déclenche seule dès que l'adversaire est à portée.
+  function trigger(b, f) {
+    b.input.fire = b.gun.spins || b.hold > 0 || (b.gun.range ? scorched(b, f, b.gun) : touches(b, f));
   }
 
   function move(w, b) {
@@ -537,7 +522,7 @@
   // --- Pilote automatique ------------------------------------------------------
 
   function pilot(w, b, f) {
-    const ai = b.ai, i = b.input, c = ROBOTS[b.type], g = WEAPONS[c.weapon], lv = w.level;
+    const ai = b.ai, i = b.input, g = b.gun, lv = w.level;
     const dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
     ai.t -= STEP;
     if (ai.t <= 0) {
@@ -547,7 +532,7 @@
       ai.wary = w.rng() < 0.45;
     }
     const armed = g.range ? b.fuel > 0.4 || b.firing : g.spins ? (g.dps || b.spin > 0.7) : b.cool < 0.25;
-    const fg = WEAPONS[ROBOTS[f.type].weapon];
+    const fg = f.gun;
     const menace = fg.spins && !fg.dps && f.spin > 0.5 && fighting(f) && (fg.around || Math.cos(turnTo(Math.atan2(-dy, -dx), f.a)) > 0.7);
     let mx = nx, my = ny;
     if (b.hold > 0) {
@@ -601,6 +586,8 @@
       w.left = Math.max(0, w.left - STEP);
       if (!a.human) pilot(w, a, b);
       if (!b.human) pilot(w, b, a);
+      if (a.human) trigger(a, b);
+      if (b.human) trigger(b, a);
     }
     drive(w, a, b);
     drive(w, b, a);
@@ -624,7 +611,7 @@
     }
   }
 
-  const Sim = { SIZE, STEP, TIME, ROBOTS, WEAPONS, LEVELS, SAWS, HAMMERS, SCREWS, MOVES, FRONTS, GUARDS, TOOLS, PARTS, fit, stats, create, step, hurt, touches };
+  const Sim = { SIZE, STEP, TIME, BASES, WEAPONS, LEVELS, SAWS, HAMMERS, SCREWS, MOVES, FRONTS, GUARDS, TOOLS, PARTS, fit, stats, create, step, hurt, touches };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(globalThis);

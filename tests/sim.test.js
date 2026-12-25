@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const Sim = require('../js/sim.js');
-const TYPES = Object.keys(Sim.ROBOTS);
+const TYPES = Object.keys(Sim.WEAPONS);
 
 function fight(seed, builds, opts = {}) {
   const w = Sim.create({ seed, builds, humans: [false, false], ...opts });
@@ -18,7 +18,7 @@ function fight(seed, builds, opts = {}) {
 }
 
 // Place le robot rouge arme contre le bleu, au centre et sans piège.
-function duel(type, foe = 'enclume') {
+function duel(type, foe = 'marteau') {
   const w = Sim.create({ builds: [type, foe], humans: [true, true] });
   w.saws = [];
   w.hammers = [];
@@ -27,6 +27,7 @@ function duel(type, foe = 'enclume') {
   Object.assign(b, { x: 400 + a.r + b.r + 1, y: 450 });
   return { w, a, b };
 }
+const disarm = (b) => { b.gun = { ...b.gun, reach: -999 }; };
 const run = (w, s) => { for (let i = 0; i < s * 60; i++) Sim.step(w); };
 
 test('tous les duels se terminent, dans les deux sens', () => {
@@ -34,7 +35,7 @@ test('tous les duels se terminent, dans les deux sens', () => {
 });
 
 test('une même graine donne le même combat', () => {
-  const a = fight(9, ['cyclone', 'machoire']), b = fight(9, ['cyclone', 'machoire']);
+  const a = fight(9, ['barre', 'pince']), b = fight(9, ['barre', 'pince']);
   assert.equal(a.time, b.time);
   assert.deepEqual(a.bots.map((r) => r.hp), b.bots.map((r) => r.hp));
 });
@@ -42,8 +43,8 @@ test('une même graine donne le même combat', () => {
 test('chaque arme blesse un adversaire au contact', () => {
   for (const type of TYPES) {
     const { w, a, b } = duel(type);
-    if (Sim.WEAPONS[Sim.ROBOTS[type].weapon].spins) a.spin = 1;
-    a.input.fire = true;
+    if (Sim.WEAPONS[type].spins) a.spin = 1;
+    disarm(b);
     run(w, 0.4);
     assert.ok(b.hp < b.maxHp, type);
     assert.ok(a.dealt > 0, type);
@@ -51,7 +52,7 @@ test('chaque arme blesse un adversaire au contact', () => {
 });
 
 test('le vérin retourne l’adversaire, qui se redresse ensuite', () => {
-  const { w, a, b } = duel('catapulte', 'scalpel');
+  const { w, a, b } = duel('verin', 'scie');
   a.input.fire = true;
   let turned = false;
   for (let i = 0; i < 180; i++) { Sim.step(w); a.input.fire = false; turned ||= b.flipped > 0; }
@@ -60,7 +61,7 @@ test('le vérin retourne l’adversaire, qui se redresse ensuite', () => {
 });
 
 test('la pince relâche toujours sa prise', () => {
-  const { w, a, b } = duel('machoire');
+  const { w, a, b } = duel('pince');
   a.input.fire = true;
   run(w, 0.3);
   assert.ok(b.held);
@@ -70,7 +71,7 @@ test('la pince relâche toujours sa prise', () => {
 
 test('l’arrière est moins blindé que l’avant', () => {
   const hit = (angle) => {
-    const { w, a, b } = duel('cyclone');
+    const { w, a, b } = duel('barre');
     b.a = angle;
     a.spin = 1;
     a.input.fire = true;
@@ -81,7 +82,7 @@ test('l’arrière est moins blindé que l’avant', () => {
 });
 
 test('les scies du sol et les pilons blessent', () => {
-  const w = Sim.create({ builds: ['cyclone', 'cyclone'], humans: [true, true] });
+  const w = Sim.create({ builds: ['barre', 'barre'], humans: [true, true] });
   const [a, b] = w.bots;
   let floor = 0, slam = 0;
   for (let i = 0; i < 600; i++) {
@@ -106,17 +107,19 @@ test('à la fin du temps, les juges désignent le robot le moins abîmé', () =>
 const PARTS = Object.entries(Sim.PARTS).flatMap(([slot, list]) => Object.keys(list).map((id) => ({ [slot]: id })));
 
 test('chaque pièce d’atelier donne un combat valide', () => {
-  for (const part of PARTS) for (const type of ['scalpel', 'toupie', 'machoire']) fight(4, [{ type, ...part }, 'enclume']);
+  for (const part of PARTS) for (const type of ['scie', 'coque', 'pince']) fight(4, [{ weapon: type, ...part }, 'marteau']);
 });
 
 test('un montage inconnu ou incomplet est réparé', () => {
-  assert.deepEqual(Sim.fit({ type: 'licorne', move: 'pattes', tool: 'x' }), { type: 'scalpel', move: 'pattes', front: 'aucun', guard: 'aucune', tool: 'turbo' });
+  assert.deepEqual(Sim.fit({ weapon: 'licorne', move: 'pattes', tool: 'x' }), { base: 'aspirateur', weapon: 'scie', move: 'pattes', front: 'aucun', guard: 'aucune', tool: 'turbo' });
 });
 
 // Le rouge fonce sur le bleu à la vitesse donnée.
 function ram(front, speed, foe = {}) {
-  const { w, a, b } = duel({ type: 'scalpel', front }, { type: 'scalpel', ...foe });
+  const { w, a, b } = duel({ weapon: 'scie', front }, { weapon: 'scie', ...foe });
   Object.assign(b, { x: 540 });
+  disarm(a);
+  disarm(b);
   let top = 0, stuck = false, turned = false;
   for (let i = 0; i < 90; i++) {
     if (b.hp === b.maxHp && !b.perch) a.vx = speed;
@@ -137,7 +140,7 @@ test('la pelle soulève en fonçant, et retourne avec de l’élan', () => {
 });
 
 test('deux pelles face à face se bloquent', () => {
-  const { w, a, b } = duel({ type: 'scalpel', front: 'pelle' }, { type: 'scalpel', front: 'pelle' });
+  const { w, a, b } = duel({ weapon: 'scie', front: 'pelle' }, { weapon: 'scie', front: 'pelle' });
   b.a = Math.PI;
   b.x = 520;
   for (let i = 0; i < 40; i++) { a.vx = 300; Sim.step(w); assert.equal(b.z, 0); }
@@ -149,7 +152,7 @@ test('les fourches portent l’adversaire, les pointes blessent', () => {
 });
 
 test('les pattes marchent de côté en restant face à l’adversaire', () => {
-  const { w, a } = duel({ type: 'scalpel', move: 'pattes' });
+  const { w, a } = duel({ weapon: 'scie', move: 'pattes' });
   a.x = 250;
   a.input.my = 1;
   run(w, 0.5);
@@ -159,7 +162,7 @@ test('les pattes marchent de côté en restant face à l’adversaire', () => {
 
 test('les protections réduisent les dégâts', () => {
   const lost = (guard, cause, amount = 10) => {
-    const { w, b } = duel('scalpel', { type: 'enclume', guard });
+    const { w, b } = duel('scie', { weapon: 'marteau', guard });
     Sim.hurt(w, b, amount, null, cause);
     return b.maxHp - b.hp;
   };
@@ -170,7 +173,7 @@ test('les protections réduisent les dégâts', () => {
 
 test('les outils font leur travail', () => {
   const use = (tool, foeX, setup = () => {}) => {
-    const d = duel({ type: 'scalpel', tool });
+    const d = duel({ weapon: 'scie', tool });
     d.b.x = foeX;
     setup(d);
     d.a.input.boost = true;
@@ -196,7 +199,7 @@ test('les outils font leur travail', () => {
 
 test('le saut retombe sur l’adversaire visé', () => {
   for (const x of [560, 680]) {
-    const { w, a, b } = duel({ type: 'scalpel', tool: 'saut' });
+    const { w, a, b } = duel({ weapon: 'scie', tool: 'saut' });
     b.x = x;
     a.input.boost = true;
     run(w, 1.4);

@@ -6,15 +6,15 @@ Duel de robots de combat en 3D, dans une cage en intérieur. Un contre un, contr
 
 Ouvrir `index.html` dans un navigateur. Rien à installer ni à compiler, sauf pour le jeu en ligne (voir plus bas).
 
-| Action | Seul | À deux, rouge | À deux, bleu | Téléphone |
+| | Seul ou en ligne | À deux, rouge | À deux, bleu | Téléphone |
 | --- | --- | --- | --- | --- |
-| Rouler | ZQSD (WASD) ou flèches | ZQSD | Flèches | Pouce gauche |
-| Arme | Espace ou clic | Espace | Entrée | Bouton « Arme » |
-| Outil | Maj ou E | Maj gauche ou E | Maj droite | Bouton de l'outil |
+| Bouger | ZQSD (WASD) ou flèches | ZQSD | Flèches | Pouce gauche |
+| Action | Espace ou clic | Espace | Entrée | Bouton rond |
 | Pause | P ou Échap | P ou Échap | P ou Échap | Bouton |
 
-- Les armes qui tournent (scie, barre, tambour) se lancent en maintenant la touche. Les autres frappent, puis se rechargent.
-- Le blindage est épais devant et fin derrière. Face à l'adversaire, le robot recule en marche arrière pour garder son arme pointée.
+- Le robot se tourne seul vers l'adversaire et son arme frappe dès qu'il est à portée. Le joueur gère le placement et l'action (turbo, grappin, saut...).
+- Le blindage est épais devant et fin derrière. De près, un robot pivote lentement : lui tourner autour permet de frapper son dos.
+- La caméra garde presque le même angle : « haut » va toujours vers le fond de l'arène.
 - Pièges : scies qui sortent du sol (les fentes clignotent avant), pilons dans les coins, vis sans fin sur deux côtés.
 
 ## Duel en ligne
@@ -36,18 +36,19 @@ Le navigateur du créateur calcule le combat. L'invité joue une copie locale re
 
 ## L'atelier
 
-Chaque robot se compose de cinq pièces, sans contrainte de combinaison.
+On part d'une base, puis on ajoute des pièces, sans contrainte de combinaison.
 
-- **Arme** : barre rotative, scie, tambour, marteau, vérin, pince, lance-flammes, foreuse, coque tournante.
-- **Mobilité** : roues, chenilles, pattes d'araignée (marchent de côté, toujours face à l'adversaire).
+- **Base** : aspirateur, tondeuse, grille-pain, voiture télécommandée, robot démineur, poubelle. Elle fixe la résistance, la vitesse et la masse.
+- **Arme** : scie, marteau, barre rotative, pince, lance-flammes, tambour, vérin, foreuse, couronne.
+- **Mobilité** : roues, chenilles, pattes d'araignée (aussi rapides de côté).
 - **Avant** : rien, pelle, fourches, pointes. La pelle soulève en fonçant et retourne si l'élan est suffisant ; deux pelles face à face se bloquent.
 - **Protection** : aucune, plaques d'acier, jupe blindée, arceau, briques réactives.
-- **Outil** : turbo, grappin, saut, bouclier, réparation, mines.
+- **Action** : turbo, grappin, saut, bouclier, réparation, mines.
 
 ## Le code
 
-- `js/sim.js` : règles, physique, pièges, pilote automatique. Sans dépendance au navigateur. Les réglages d'équilibrage (`ROBOTS`, `WEAPONS`, `MOVES`, `FRONTS`, `GUARDS`, `TOOLS`, `LEVELS`, `SAWS`, `HAMMERS`) sont en tête de fichier.
-- `js/models.js` : les robots et leurs pièces en 3D.
+- `js/sim.js` : règles, physique, pièges, pilote automatique. Sans dépendance au navigateur. Les réglages d'équilibrage (`BASES`, `WEAPONS`, `MOVES`, `FRONTS`, `GUARDS`, `TOOLS`, `LEVELS`, `SAWS`, `HAMMERS`) sont en tête de fichier.
+- `js/models.js` : bases (`BASE`), armes (`ARMS`) et pièces en 3D.
 - `js/render.js` : cage, effets et caméra. Les deux cadrages sont `DUEL` et `FACE`.
 - `js/net.js` : duel en ligne (protocole, copie locale de l'invité, liaisons).
 - `server.js` : serveur optionnel, simple relais.
