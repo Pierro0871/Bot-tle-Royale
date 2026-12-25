@@ -20,7 +20,7 @@
   if (save.foe !== 'choisi') save.foe = 'hasard';
   let side = 'red'; // robot en cours de montage
   if (!LEVELS[save.level]) save.level = 'normal';
-  if (save.mode !== 'duo') save.mode = 'solo';
+  if (!['duo', 'online'].includes(save.mode)) save.mode = 'solo';
   const store = () => { try { localStorage.setItem('bot-tle-royale', JSON.stringify(save)); } catch { /* sans sauvegarde */ } };
 
   let world, acc = 0, last = 0, cut = true, count = 0, endT = 0, freeze = 0, shoutT = 0;
@@ -28,7 +28,9 @@
   let stick = null, boostTap = false;
   const screen = (s) => { body.dataset.screen = s; };
   const touch = () => body.classList.contains('touch');
-  const versus = () => world.bots.every((b) => b.human);
+  let net = null, opening = 0, notice = ''; // duel en ligne : liaison, essai de connexion en cours, message
+  const versus = () => !net && world.bots.every((b) => b.human);
+  const mine = () => world.bots[net ? net.me : 0];
 
   function clearInput() {
     keys.clear();
@@ -58,13 +60,24 @@
 
   function start() {
     Sound.unlock();
-    clearInput();
+    if (save.mode === 'online') {
+      if (!net) connect($('ncode').value);
+      else if (net.want > net.match) net.unready();
+      else net.ready();
+      return;
+    }
     const duo = save.mode === 'duo' && !touch();
-    load([save.red, picksFoe() ? save.blue : chance()], [true, duo]);
-    world.bots.forEach((b, i) => { $('name' + i).textContent = b.name; });
-    $('tboost').textContent = TOOLS[save.red.tool].name;
+    begin([save.red, picksFoe() ? save.blue : chance()], duo, 3.2);
     $('who').textContent = duo ? '' : 'Ordinateur';
-    count = 3.2;
+  }
+
+  function begin(builds, two, wait) {
+    clearInput();
+    load(builds, [true, two]);
+    world.bots.forEach((b, i) => { $('name' + i).textContent = b.name; });
+    $('tboost').textContent = TOOLS[mine().build.tool].name;
+    $('shout').textContent = '';
+    count = wait;
     view.cam.th = Math.PI / 2;
     cut = true;
     screen('play');
@@ -82,9 +95,11 @@
     cut = true;
     Sound.engines(null);
     screen('menu');
+    netUi();
   }
 
   function pause(on) {
+    if (on && net) return clearInput(); // un duel en ligne ne s'arrête pas
     if (on && body.dataset.screen === 'play') {
       clearInput();
       Sound.engines(null);
@@ -98,8 +113,8 @@
 
   const FATE = { sol: 'par les scies du sol', pilon: 'sous le pilon', vis: 'par la vis sans fin', paroi: 'contre la paroi', chute: 'en retombant', choc: 'sur un choc', mine: 'sur une mine' };
   function finish() {
-    const { winner, by, cause } = world.over, [a, b] = world.bots, duo = versus();
-    if (!duo) {
+    const { winner, by, cause } = world.over, duo = versus(), a = mine(), b = world.bots[1 - a.side];
+    if (!duo && !net) {
       save.duels++;
       if (winner === a) save.wins++;
       store();
@@ -111,6 +126,7 @@
     clearInput();
     Sound.engines(null);
     screen('result');
+    netUi();
     $('again').focus();
   }
 
@@ -127,7 +143,7 @@
   function readInput() {
     const c = -Math.cos(view.cam.th), s = -Math.sin(view.cam.th); // vers le fond de l'écran
     MAPS[versus() ? 'duo' : 'solo'].forEach((map, n) => {
-      const i = world.bots[n].input, on = (k) => map[k].some((code) => keys.has(code));
+      const i = (n ? world.bots[n] : mine()).input, on = (k) => map[k].some((code) => keys.has(code));
       let side = on('right') - on('left'), ahead = on('up') - on('down');
       if (n === 0 && stick) { side = stick.dx; ahead = -stick.dy; }
       i.mx = c * ahead - s * side;
@@ -136,6 +152,73 @@
       i.boost = on('boost') || (n === 0 && boostTap);
     });
     boostTap = false;
+    if (net && net.host) world.bots[1].input = net.foeInput();
+    else if (net) net.control(mine().input);
+  }
+
+  // --- Duel en ligne -------------------------------------------------------------
+  async function connect(typed) {
+    const host = typed === undefined, code = host ? Net.code() : Net.cleanCode(typed), id = ++opening;
+    if (code.length < 4) { opening = 0; notice = 'Entre le code à 4 lettres du duel.'; netUi(); return; }
+    notice = 'Connexion…';
+    netUi();
+    let mineNow = null;
+    try {
+      const link = await Net.open(code, () => { if (mineNow) mineNow.lost(); });
+      if (id !== opening) { link.close(); return; }
+      net = mineNow = Net.duel({ link, host, build: () => save.red, on: {
+        change: () => { if (net === mineNow) netChange(); },
+        start({ builds, count: wait, guest }) {
+          begin(builds, true, wait);
+          world.ghost = guest;
+          $('who').textContent = guest ? 'Toi' : 'Adversaire';
+          return world;
+        },
+      } });
+      net.code = code;
+      notice = '';
+    } catch (e) {
+      if (id !== opening) return;
+      notice = e.message || 'Connexion impossible. Réessaie.';
+    }
+    opening = 0;
+    netUi();
+  }
+
+  function leave(why = '') {
+    opening = 0;
+    const old = net;
+    net = null;
+    if (old) old.close();
+    notice = why;
+    netUi();
+  }
+
+  const ENDS = { lost: 'L’adversaire est parti.', full: 'Ce duel est déjà complet.', nobody: 'Aucun duel ouvert avec ce code.' };
+  function netChange() {
+    const why = ENDS[net.status];
+    if (!why) return netUi();
+    // Un combat fini garde son écran de résultat.
+    const s = body.dataset.screen;
+    leave(why);
+    if (s === 'play' || s === 'pause') menu();
+  }
+
+  function netUi() {
+    const online = save.mode === 'online', linked = !!net && net.status === 'linked', waiting = linked && net.want > net.match;
+    body.classList.toggle('online', online);
+    body.classList.toggle('netted', !!net || !!opening);
+    $('ntext').textContent = notice || (!net ? 'Crée un duel et donne le code à ton adversaire, ou entre le sien.'
+      : !linked ? (net.host ? 'Donne ce code à ton adversaire. Tu peux continuer à monter ton robot.' : 'Recherche du duel…')
+        : waiting ? 'En attente de l’adversaire…' : net.foeReady ? 'Ton adversaire est prêt !' : `Adversaire connecté.${net.host ? '' : ' Ton robot sera le bleu.'}`);
+    $('nshow').textContent = net ? net.code : '';
+    $('play').textContent = online ? (waiting ? 'Annuler' : 'Je suis prêt') : 'Combattre';
+    $('play').disabled = online && !linked;
+    const over = body.dataset.screen === 'result' && online;
+    $('again').textContent = waiting ? 'En attente…' : 'Revanche';
+    $('again').disabled = over && !linked;
+    $('rnet').textContent = over ? (!net ? notice : net.foeReady && !waiting ? 'Ton adversaire veut sa revanche !' : '') : '';
+    $('pause').textContent = net ? 'Quitter' : 'Pause';
   }
 
   addEventListener('keydown', (e) => {
@@ -152,6 +235,7 @@
 
   const setTouch = (on) => body.classList.toggle('touch', on);
   setTouch(matchMedia('(pointer: coarse)').matches);
+  if (touch() && save.mode === 'duo') save.mode = 'solo';
   addEventListener('pointerdown', (e) => setTouch(e.pointerType === 'touch'), true);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => {
@@ -207,7 +291,7 @@
       text('turbo' + i, left < Infinity ? `${t.name} ×${left}` : t.name);
       $('turbo' + i).classList.toggle('ready', b.toolCd === 0 && left > 0);
     });
-    $('tboost').disabled = world.bots[0].toolCd > 0 || world.bots[0].uses <= 0;
+    $('tboost').disabled = mine().toolCd > 0 || mine().uses <= 0;
   }
 
   // Au menu, le robot en montage montre son arme et sa pièce avant.
@@ -228,9 +312,16 @@
     const s = body.dataset.screen;
     if (s === 'pause') return;
     let dt = real;
+    if (net) {
+      net.count = count;
+      net.update();
+    }
+    const stuck = net && s === 'play' && !world.over && net.silent();
+    $('stuck').hidden = !stuck;
     if (s === 'menu') show(now, real);
     else {
-      if (count > 0) {
+      if (stuck) dt = 0;
+      else if (count > 0) {
         const n = Math.ceil(count - 0.2);
         count -= real;
         const m = Math.ceil(count - 0.2);
@@ -243,10 +334,11 @@
         acc -= STEP;
         readInput();
         Sim.step(world);
-        for (const e of world.events) {
+        if (net && net.host) net.record(world.events);
+        for (const e of net && !net.host ? net.events() : world.events) {
           view.event(e);
           Sound.event(e);
-          if (e.type === 'hit' && e.amount > 5) freeze = 0.05;
+          if (e.type === 'hit' && e.amount > 5 && !net) freeze = 0.05;
           if (e.type === 'over') shout(e.by === 'ko' ? 'K.-O. !' : 'Temps écoulé', 2);
         }
         world.events.length = 0;
@@ -267,8 +359,8 @@
       else if (shown === 'menu') area = { x: m.right, y: 0, w: innerWidth - m.right, h: innerHeight };
       else area = { x: 0, y: 0, w: m.left, h: innerHeight };
     }
-    const face = shown === 'menu' ? world.bots[side === 'red' ? 0 : 1] : shown === 'result' ? world.over.winner || world.bots[0] : null;
-    view.draw({ face, versus: versus(), area, cut, dt, real, alpha: acc / STEP });
+    const face = shown === 'menu' ? world.bots[side === 'red' ? 0 : 1] : shown === 'result' ? (world.over && world.over.winner) || world.bots[0] : null;
+    view.draw({ face, versus: versus(), blue: !!net && !net.host, area, cut, dt, real, alpha: acc / STEP });
     cut = false;
   }
 
@@ -292,6 +384,7 @@
   let drawn = null;
   const sync = () => {
     body.classList.toggle('duo', save.mode === 'duo');
+    netUi();
     body.classList.toggle('blueside', side === 'blue');
     body.classList.toggle('picks', side === 'red' || picksFoe());
     if (drawn !== side) for (const t of TYPES) view.portrait($('type-' + t).nextElementSibling.firstElementChild, Sim.fit(t), side === 'blue');
@@ -306,6 +399,8 @@
     $('traits').innerHTML = [['Blindage', q.hp / top('hp')], ['Vitesse', q.speed / top('speed')], ['Masse', q.mass / top('mass')]].map(([k, v]) => `<div><dt>${k}</dt><dd><i style="width:${Math.min(100, v * 100)}%"></i></dd></div>`).join('');
   };
   $('setup').addEventListener('change', ({ target: { name, value } }) => {
+    if (!name) return;
+    if (name === 'mode') { leave(); side = 'red'; $('side-red').checked = true; }
     if (name === 'side') side = value;
     else if (name === 'type' || PARTS[name]) save[side][name] = value;
     else save[name] = value;
@@ -323,7 +418,11 @@
 
   const showMute = () => { Sound.setMuted(save.muted); $('mute').textContent = save.muted ? 'Activer le son' : 'Couper le son'; };
   $('mute').onclick = () => { save.muted = !save.muted; store(); showMute(); $('mute').blur(); };
-  $('pause').onclick = () => pause(true);
+  $('pause').onclick = () => { if (net) { leave(); menu(); } else pause(true); };
+  $('ncreate').onclick = () => { Sound.unlock(); connect(); };
+  $('njoin').onclick = () => { Sound.unlock(); connect($('ncode').value); };
+  $('nleave').onclick = () => leave();
+  $('ncode').oninput = () => { $('ncode').value = Net.cleanCode($('ncode').value); };
   $('resume').onclick = () => pause(false);
   $('quit').onclick = menu;
   $('again').onclick = start;
@@ -334,5 +433,5 @@
   new ResizeObserver(view.resize).observe(cv);
   menu();
   requestAnimationFrame(frame);
-  window.__game = { get world() { return world; }, view }; // pratique dans la console
+  window.__game = { get world() { return world; }, get net() { return net; }, view }; // pratique dans la console
 })();

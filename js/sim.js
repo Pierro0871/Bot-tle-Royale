@@ -58,8 +58,8 @@
   // Complète un montage (ou un simple nom de robot) et remplace les pièces inconnues.
   function fit(build) {
     const b = { ...STOCK, ...(typeof build === 'string' ? { type: build } : build) };
-    if (!ROBOTS[b.type]) b.type = STOCK.type;
-    for (const k in PARTS) if (!PARTS[k][b[k]]) b[k] = STOCK[k];
+    if (!Object.hasOwn(ROBOTS, b.type)) b.type = STOCK.type;
+    for (const k in PARTS) if (!Object.hasOwn(PARTS[k], b[k])) b[k] = STOCK[k];
     return { type: b.type, move: b.move, front: b.front, guard: b.guard, tool: b.tool };
   }
 
@@ -150,7 +150,8 @@
   }
 
   function hurt(w, b, amount, src, cause, x = b.x, y = b.y) {
-    if (w.over || amount <= 0) return 0;
+    // w.ghost : copie de l'invité en ligne, où seul l'état reçu décide des dégâts.
+    if (w.over || w.ghost || amount <= 0) return 0;
     if (b.human && w.bots.some((o) => !o.human)) amount *= w.level.dmg;
     const g = GUARDS[b.build.guard];
     amount *= g.all || 1;
@@ -617,7 +618,7 @@
       if (r.burn > 0 && r.tick <= 0) { r.tick = 0.25; hurt(w, r, WEAPONS.flamme.burn * 0.25, other(w, r), 'flamme'); }
     }
     stepHazards(w);
-    if (!w.over && w.left === 0) {
+    if (!w.over && !w.ghost && w.left === 0) {
       const ka = a.hp / a.maxHp, kb = b.hp / b.maxHp;
       end(w, Math.abs(ka - kb) < 0.005 ? null : ka > kb ? a : b, 'juges');
     }

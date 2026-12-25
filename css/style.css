@@ -18,6 +18,8 @@ form{display:grid;gap:12px}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:7px}
 legend{padding:0 0 4px;font-weight:700}
 #modes,#sides,#foes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.touch #modes{grid-template-columns:repeat(2,minmax(0,1fr))}
 #levels,#robots{grid-template-columns:repeat(3,minmax(0,1fr))}
 fieldset label{position:relative;display:block;cursor:pointer}
 fieldset input{position:absolute;opacity:0}
@@ -50,12 +52,24 @@ fieldset .b input:checked+span{border-color:var(--blue)}
 #play{position:sticky;bottom:5px;z-index:1;box-shadow:0 5px 0 #7d1509,0 22px 0 6px var(--deep)}
 #play:active,.card button:not(.quiet):active{transform:translateY(4px);box-shadow:0 1px 0 #7d1509}
 .keys,#best{font-size:15px}
-.two,.thumb,.duo .solo,.duo #levels,.duo #foes,.touch .solo,.touch .two,.touch #modes{display:none}
+.two,.thumb,.duo .solo,.duo #levels,.duo #foes,.touch .solo,.touch .two,.touch #modes label:nth-of-type(2),body:not(.online) #online,.online :is(#sides,#foes,#levels),.netted #nform,body:not(.netted) #nleave,#nshow:empty,#rnet:empty{display:none!important}
 .duo .two{display:block}
 .touch .thumb{display:block}
 .touch.duo .two{display:none}
 .touch.duo #levels,.touch.duo.blueside #foes{display:grid}
 #best:empty{display:none}
+
+#online{display:grid;gap:8px}
+#nform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#ncode{font:inherit;font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:.12em;color:var(--pale);background:var(--well);border:3px solid var(--pale);border-radius:6px;min-height:44px;width:100%;padding:0}
+#ncode::placeholder{letter-spacing:0;text-transform:none;color:#b5adb5}
+#ncreate{background:var(--yellow);color:var(--ink)}
+#nshow{font:400 42px/1 "Bowlby One",Impact,sans-serif;letter-spacing:.12em;-webkit-user-select:text;user-select:text}
+#ntext,#rnet{font-weight:600}
+:is(#play,.card button):disabled{opacity:.45;cursor:default}
+#play:disabled{opacity:1;background:#6b625f;color:#d8d0cc;box-shadow:0 5px 0 #3b3438,0 22px 0 6px var(--deep)}
+#stuck{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:var(--deep);border-radius:6px;padding:12px 18px;font-weight:600;width:max-content;max-width:calc(100vw - 32px);text-align:center}
+#stuck[hidden]{display:none}
 
 /* Duel */
 #hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:start}

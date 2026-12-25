@@ -535,8 +535,8 @@
     }
 
     // face : robot filmé de près (menu, résultat), sinon la caméra cadre le duel.
-    // versus : vue neutre de profil pour deux joueurs ; area : partie visible de l'écran.
-    function draw({ face, versus, alpha, dt, real, area, cut }) {
+    // blue : vue derrière le robot bleu ; versus : vue neutre de profil pour deux joueurs ; area : partie visible de l'écran.
+    function draw({ face, versus, blue, alpha, dt, real, area, cut }) {
       clock += dt;
       adapt(real);
       const [a, b] = w.bots.map((r) => drawBot(r, alpha, dt).at);
@@ -555,8 +555,8 @@
         const m = bots.get(face).at;
         Object.assign(goal, m, { th: face.a + FACE.angle, dist: Math.min(300, FACE.dist * Math.max(1, 1.25 / aspect) * (area ? H / area.h : 1)), h: FACE.h, look: FACE.look });
       } else {
-        // De 3/4 derrière le rouge : son adversaire se présente de face.
-        const line = Math.atan2(b.y - a.y, b.x - a.x) + PI, off = versus ? HALF : 1.12;
+        // De 3/4 derrière le joueur : son adversaire se présente de face.
+        const line = Math.atan2(b.y - a.y, b.x - a.x) + (blue ? 0 : PI), off = versus ? HALF : 1.12;
         const near = [line - off, line + off].map((t) => cam.th + wrap(t - cam.th)).sort((p, q) => Math.abs(p - cam.th) - Math.abs(q - cam.th))[0];
         // Recul nécessaire pour que chaque robot tienne dans la largeur, même celui du premier plan.
         const half = Math.tan(eye.fov * PI / 360) * aspect * 0.94, c = Math.cos(cam.th), s = Math.sin(cam.th);

@@ -24,15 +24,27 @@
   <div id="stick"><i></i></div>
 </section>
 <p id="shout" aria-live="assertive"></p>
+<p id="stuck" role="status" hidden>Connexion interrompue, on attend l’adversaire…</p>
 
 <main id="menu">
   <h1>Bot-tle Royale</h1>
   <p id="pitch">Deux robots, une cage, deux minutes.</p>
   <form id="setup">
     <fieldset id="modes"><legend>Mode</legend>
-      <label><input type="radio" name="mode" id="mode-solo" value="solo"><span>Contre l’ordinateur</span></label>
-      <label><input type="radio" name="mode" id="mode-duo" value="duo"><span>2 joueurs, même clavier</span></label>
+      <label><input type="radio" name="mode" id="mode-solo" value="solo"><span>Contre l’ordi</span></label>
+      <label><input type="radio" name="mode" id="mode-duo" value="duo"><span>À deux, un clavier</span></label>
+      <label><input type="radio" name="mode" id="mode-online" value="online"><span>En ligne</span></label>
     </fieldset>
+    <div id="online">
+      <p id="nshow"></p>
+      <p id="ntext" role="status"></p>
+      <div id="nform">
+        <button id="ncreate" type="button">Créer un duel</button>
+        <input id="ncode" aria-label="Code du duel" placeholder="Code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button id="njoin" type="button" class="quiet">Rejoindre</button>
+      </div>
+      <button id="nleave" type="button" class="quiet">Quitter ce duel</button>
+    </div>
     <fieldset id="sides"><legend>Atelier</legend>
       <label><input type="radio" name="side" id="side-red" value="red" checked><span>Robot rouge</span></label>
       <label class="b"><input type="radio" name="side" id="side-blue" value="blue"><span>Robot bleu</span></label>
@@ -70,6 +82,7 @@
   <h2 id="rtitle"></h2>
   <p id="rtext"></p>
   <dl id="rstats"></dl>
+  <p id="rnet" role="status"></p>
   <button id="again" type="button">Revanche</button>
   <button id="back" type="button" class="quiet">Changer de robot</button>
 </section>
@@ -79,6 +92,7 @@
 <script src="js/models.js"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
