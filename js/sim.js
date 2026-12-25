@@ -1,53 +1,49 @@
-// Règles du jeu : aucune dépendance au navigateur, donc testable avec Node.
+// Règles du duel : aucune dépendance au navigateur, donc testable avec Node.
 // Tous les réglages d'équilibrage sont dans les tableaux ci-dessous.
+// Le sol est le plan (x, y), z est la hauteur, a l'orientation du robot.
 (function (root) {
   'use strict';
 
-  const SIZE = 2400;
+  const SIZE = 900;
+  const MID = SIZE / 2;
   const STEP = 1 / 60;
   const TAU = Math.PI * 2;
-  const SIGHT = 640; // portée de vue des bots
-  const BOT_VS_BOT = 0.35; // dégâts entre bots : fait durer la partie sans rendre le joueur plus faible
+  const TIME = 120;
+  const GRAVITY = 1100;
 
-  const CHASSIS = {
-    boulon: { name: 'Boulon', desc: 'Équilibré, à l’aise partout', hp: 110, speed: 255, radius: 25, mass: 1, dash: 2.6 },
-    enclume: { name: 'Enclume', desc: 'Lent, blindé, percute fort', hp: 155, speed: 205, radius: 31, mass: 1.7, dash: 3.4 },
-    frelon: { name: 'Frelon', desc: 'Fragile mais insaisissable', hp: 80, speed: 315, radius: 21, mass: 0.7, dash: 1.7 },
+  // reach : distance du centre du robot au centre de son arme ; wr : rayon touché par l'arme.
+  const ROBOTS = {
+    cyclone: { name: 'Cyclone', arm: 'Barre rotative', desc: 'Lance sa barre, puis cogne très fort', weapon: 'barre', hp: 100, speed: 250, turn: 4.4, mass: 1, r: 36, reach: 42, wr: 27 },
+    scalpel: { name: 'Scalpel', arm: 'Scie circulaire', desc: 'Découpe tant que la lame touche', weapon: 'scie', hp: 112, speed: 285, turn: 5.2, mass: 1, r: 35, reach: 46, wr: 17 },
+    rouleau: { name: 'Rouleau', arm: 'Tambour denté', desc: 'Mord et projette en l’air', weapon: 'tambour', hp: 106, speed: 265, turn: 4.8, mass: 1.05, r: 36, reach: 38, wr: 18 },
+    enclume: { name: 'Enclume', arm: 'Marteau', desc: 'Lent, blindé, frappe par le dessus', weapon: 'marteau', hp: 128, speed: 225, turn: 4.2, mass: 1.35, r: 38, reach: 58, wr: 20 },
+    catapulte: { name: 'Catapulte', arm: 'Vérin retourneur', desc: 'Retourne l’adversaire comme une crêpe', weapon: 'verin', hp: 100, speed: 300, turn: 5, mass: 1.2, r: 37, reach: 40, wr: 15 },
+    machoire: { name: 'Mâchoire', arm: 'Pince hydraulique', desc: 'Attrape, broie et traîne vers les pièges', weapon: 'pince', hp: 124, speed: 255, turn: 4.8, mass: 1.25, r: 37, reach: 44, wr: 15 },
   };
 
-  // want : distance à laquelle les bots cherchent à se battre avec cette arme.
+  // up : temps pour lancer l'arme ; dmg : dégâts à pleine puissance (par seconde si dps).
   const WEAPONS = {
-    canon: { name: 'Canon', dmg: 11, rate: 0.28, speed: 800, range: 640, spread: 0.03, n: 1, ammo: Infinity, want: 370 },
-    mitraille: { name: 'Mitrailleuse', dmg: 6, rate: 0.09, speed: 900, range: 580, spread: 0.1, n: 1, ammo: 70, want: 320 },
-    pompe: { name: 'Fusil à boulons', dmg: 8, rate: 0.75, speed: 850, range: 360, spread: 0.22, n: 7, ammo: 14, want: 170 },
-    rail: { name: 'Railgun', dmg: 46, rate: 1.15, speed: 2400, range: 1150, spread: 0, n: 1, ammo: 7, want: 560 },
-    roquette: { name: 'Roquettes', dmg: 36, rate: 0.95, speed: 540, range: 820, spread: 0.02, n: 1, ammo: 8, splash: 115, want: 400 },
+    barre: { spins: true, up: 3.6, dmg: 11, push: 460, lift: 190, recoil: 230 },
+    tambour: { spins: true, up: 3, dmg: 5.5, push: 250, lift: 300, recoil: 110 },
+    scie: { spins: true, up: 0.45, dps: 17.5 },
+    marteau: { cool: 1.15, delay: 0.14, dmg: 18, push: 90, stun: 0.3 },
+    verin: { cool: 2.7, delay: 0.05, dmg: 3, push: 240, lift: 480 },
+    pince: { cool: 2.4, delay: 0.08, dmg: 4, dps: 13, hold: 1.7 },
   };
 
-  const TRUCE = 4; // secondes sans tir des bots au départ
-
-  // dmg ne s'applique qu'aux tirs des bots contre le joueur.
+  // dmg : dégâts reçus par le joueur contre l'ordinateur.
   const LEVELS = {
-    facile: { name: 'Facile', err: 0.2, react: 0.55, dmg: 0.35 },
-    normal: { name: 'Normal', err: 0.11, react: 0.32, dmg: 0.55 },
-    difficile: { name: 'Difficile', err: 0.05, react: 0.16, dmg: 0.85 },
+    facile: { name: 'Facile', react: 0.42, wobble: 0.6, dmg: 0.6 },
+    normal: { name: 'Normal', react: 0.2, wobble: 0.3, dmg: 0.85 },
+    difficile: { name: 'Difficile', react: 0.06, wobble: 0.08, dmg: 1 },
   };
 
-  const PHASES = [
-    { r: 980, wait: 20, shrink: 14, dps: 4 },
-    { r: 640, wait: 16, shrink: 13, dps: 6 },
-    { r: 380, wait: 14, shrink: 12, dps: 9 },
-    { r: 180, wait: 12, shrink: 11, dps: 13 },
-    { r: 0, wait: 10, shrink: 14, dps: 20 },
-  ];
-
-  const COLORS = ['#e8a317', '#3f7fd1', '#8b4fb8', '#3f9a5b', '#e0679a', '#e9e4da', '#4b4f58', '#2aa7a0', '#b5653a', '#9bb83a', '#6f6be0', '#c9b27a'];
-  const PLAYER_COLOR = '#e4402b';
-  const NAMES = ['Grille-Pain', 'Tournevis', 'Aspirator', 'Cafetron', 'Disjoncteur', 'Mixeur 3000', 'Ferraille', 'Court-Jus', 'Cliquetis', 'Rouillette', 'Mamie Vapeur', 'Perceuse', 'Boîte Noire', 'Tondeuz', 'Kevin.exe'];
+  const SAWS = { cycle: 7.6, warn: 0.9, up: 1.9, dps: 14, r: 24 };
+  const HAMMERS = { zone: 88, windup: 0.6, cool: 2.4, dmg: 12 };
+  const SCREWS = { depth: 24, dps: 8 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const turnTo = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
   function mulberry(seed) {
     let a = seed >>> 0;
@@ -59,487 +55,355 @@
     };
   }
 
-  // Fraction [0,1] du segment où il touche le rectangle agrandi de pad, sinon Infinity.
-  function segRect(x, y, dx, dy, o, pad) {
-    let t0 = 0, t1 = 1;
-    for (const [p, d, lo, hi] of [[x, dx, o.x - pad, o.x + o.w + pad], [y, dy, o.y - pad, o.y + o.h + pad]]) {
-      if (Math.abs(d) < 1e-9) {
-        if (p < lo || p > hi) return Infinity;
-      } else {
-        let a = (lo - p) / d, b = (hi - p) / d;
-        if (a > b) [a, b] = [b, a];
-        t0 = Math.max(t0, a);
-        t1 = Math.min(t1, b);
-        if (t0 > t1) return Infinity;
-      }
-    }
-    return t0;
-  }
-
-  function segCircle(x, y, dx, dy, cx, cy, r) {
-    const fx = x - cx, fy = y - cy;
-    const c = fx * fx + fy * fy - r * r;
-    if (c <= 0) return 0;
-    const a = dx * dx + dy * dy, b = fx * dx + fy * dy;
-    const disc = b * b - a * c;
-    if (a === 0 || disc < 0) return Infinity;
-    const t = (-b - Math.sqrt(disc)) / a;
-    return t >= 0 && t <= 1 ? t : Infinity;
-  }
-
-  function sees(w, a, b) {
-    return w.obstacles.every((o) => segRect(a.x, a.y, b.x - a.x, b.y - a.y, o, 5) === Infinity);
-  }
-
-  function freeSpot(w, pad, cx, cy, radius) {
-    for (let i = 0; i < 60; i++) {
-      const a = w.rng() * TAU, d = Math.sqrt(w.rng()) * radius;
-      const x = clamp(cx + Math.cos(a) * d, 70, SIZE - 70), y = clamp(cy + Math.sin(a) * d, 70, SIZE - 70);
-      if (w.obstacles.every((o) => x < o.x - pad || x > o.x + o.w + pad || y < o.y - pad || y > o.y + o.h + pad)) return { x, y };
-    }
-    return null;
-  }
-
-  function addPickup(w, kind, x, y) {
-    w.pickups.push({ id: w.nextId++, kind, x, y, born: w.time });
-  }
-
-  function randomKind(w) {
-    const r = w.rng();
-    if (r < 0.28) return 'soin';
-    if (r < 0.46) return 'bouclier';
-    const guns = ['mitraille', 'pompe', 'rail', 'roquette'];
-    return guns[Math.floor(w.rng() * guns.length)];
-  }
-
-  function create({ seed = 1, bots = 11, level = 'normal', player = null } = {}) {
-    const w = {
-      rng: mulberry(seed), time: 0, nextId: 1, level: LEVELS[level],
-      robots: [], bullets: [], pickups: [], obstacles: [], events: [],
-      zone: { x: SIZE / 2, y: SIZE / 2, r: 1750, phase: 0, shrinking: false, t: PHASES[0].wait, dps: PHASES[0].dps },
-      nextDrop: 7, player: null, winner: null,
-    };
-    const total = bots + (player ? 1 : 0);
-    const spin = w.rng() * TAU;
-    const spawns = Array.from({ length: total }, (_, i) => {
-      const a = spin + (i / total) * TAU;
-      return { x: SIZE / 2 + Math.cos(a) * 980, y: SIZE / 2 + Math.sin(a) * 980 };
+  // types : [rouge, bleu] ; humans : lesquels sont joués par une personne.
+  function create({ seed = 1, types = ['cyclone', 'enclume'], humans = [true, false], level = 'normal' } = {}) {
+    const w = { rng: mulberry(seed), time: 0, left: TIME, level: LEVELS[level], events: [], over: null, bots: [] };
+    types.forEach((type, i) => {
+      const c = ROBOTS[type], x = MID + (i ? 270 : -270), a = i ? Math.PI : 0;
+      w.bots.push({
+        side: i, type, name: c.name, human: humans[i], r: c.r, hp: c.hp, maxHp: c.hp,
+        x, y: MID, z: 0, a, px: x, py: MID, pz: 0, pa: a, vx: 0, vy: 0, vz: 0, av: 0,
+        spin: 0, cool: 0, act: -1, struck: false, hitCd: 0, hold: 0, held: false,
+        toss: false, flipped: 0, stun: 0, boostT: 0, boostCd: 0, flash: 0, dealt: 0,
+        input: { mx: 0, my: 0, fire: false, boost: false },
+        ai: { t: 0, ready: 0, flank: 1, wob: 0 },
+      });
     });
-
-    for (let i = 0; i < 500 && w.obstacles.length < 24; i++) {
-      const long = 130 + w.rng() * 130, short = 70 + w.rng() * 30, flip = w.rng() < 0.5;
-      const o = { w: flip ? long : short, h: flip ? short : long, tint: Math.floor(w.rng() * 4) };
-      o.x = 110 + w.rng() * (SIZE - 220 - o.w);
-      o.y = 110 + w.rng() * (SIZE - 220 - o.h);
-      const gap = 100;
-      const clash = w.obstacles.some((p) => o.x < p.x + p.w + gap && o.x + o.w + gap > p.x && o.y < p.y + p.h + gap && o.y + o.h + gap > p.y)
-        || spawns.some((s) => s.x > o.x - 80 && s.x < o.x + o.w + 80 && s.y > o.y - 80 && s.y < o.y + o.h + 80);
-      if (!clash) w.obstacles.push(o);
-    }
-
-    const names = NAMES.slice();
-    for (let i = names.length - 1; i > 0; i--) {
-      const j = Math.floor(w.rng() * (i + 1));
-      [names[i], names[j]] = [names[j], names[i]];
-    }
-    const types = Object.keys(CHASSIS);
-    spawns.forEach((s, i) => {
-      const mine = player && i === 0;
-      const type = mine ? player : types[Math.floor(w.rng() * types.length)];
-      const c = CHASSIS[type];
-      const face = Math.atan2(SIZE / 2 - s.y, SIZE / 2 - s.x);
-      const r = {
-        id: w.nextId++, name: mine ? 'Toi' : names[i % names.length], type, isPlayer: !!mine,
-        color: mine ? PLAYER_COLOR : COLORS[i % COLORS.length],
-        x: s.x, y: s.y, px: s.x, py: s.y, vx: 0, vy: 0, aim: face, body: face, radius: c.radius,
-        hp: c.hp, maxHp: c.hp, shield: 0, weapon: 'canon', ammo: Infinity, cool: 0.6, dashCd: 0, dashT: 0, rammed: false,
-        alive: true, kills: 0, dealt: 0, place: 0, killer: null, flash: 0,
-        input: { mx: 0, my: 0, aim: face, fire: false, dash: false },
-        ai: { think: w.rng() * 0.3, target: null, seen: 0, err: 0, side: w.rng() < 0.5 ? 1 : -1, goal: null, sx: s.x, sy: s.y, check: 1, strafe: 1 },
-      };
-      if (mine) w.player = r;
-      w.robots.push(r);
-    });
-
-    for (let i = 0; i < 18; i++) {
-      const p = freeSpot(w, 30, SIZE / 2, SIZE / 2, 1000);
-      if (p) addPickup(w, randomKind(w), p.x, p.y);
-    }
-    pickNextZone(w);
+    w.saws = [[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([sx, sy], i) => ({ x: MID + sx * 165, y: MID + sy * 165, shift: i * SAWS.cycle / 4, h: 0, warn: false }));
+    w.hammers = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([sx, sy]) => ({ x: sx ? SIZE - 66 : 66, y: sy ? SIZE - 66 : 66, t: 0, cool: 0 }));
     return w;
   }
 
-  function pickNextZone(w) {
-    const z = w.zone, p = PHASES[z.phase];
-    const a = w.rng() * TAU;
-    // Le nouveau cercle est entièrement dans l'ancien, et dans l'arène.
-    const d = w.rng() * Math.max(0, Math.min(z.r, SIZE / 2) - p.r) * 0.8;
-    const m = Math.min(p.r, SIZE / 2);
-    z.nx = clamp(z.x + Math.cos(a) * d, m, SIZE - m);
-    z.ny = clamp(z.y + Math.sin(a) * d, m, SIZE - m);
-    z.nr = p.r;
+  const other = (w, b) => w.bots[1 - b.side];
+  const fighting = (b) => b.z < 6 && !b.flipped && b.stun <= 0 && !b.held;
+
+  function tip(b) {
+    const c = ROBOTS[b.type];
+    return { x: b.x + Math.cos(b.a) * c.reach, y: b.y + Math.sin(b.a) * c.reach };
   }
 
-  function stepZone(w) {
-    const z = w.zone;
-    if (z.phase >= PHASES.length) return;
-    const p = PHASES[z.phase];
-    z.t -= STEP;
-    if (z.shrinking) {
-      const k = clamp(1 - z.t / p.shrink, 0, 1);
-      z.x = z.ox + (z.nx - z.ox) * k;
-      z.y = z.oy + (z.ny - z.oy) * k;
-      z.r = z.or + (z.nr - z.or) * k;
-    }
-    if (z.t > 0) return;
-    if (!z.shrinking) {
-      Object.assign(z, { shrinking: true, t: p.shrink, ox: z.x, oy: z.y, or: z.r, dps: p.dps });
-      w.events.push({ type: 'zone' });
-    } else {
-      z.shrinking = false;
-      z.phase++;
-      if (z.phase < PHASES.length) {
-        z.t = PHASES[z.phase].wait;
-        pickNextZone(w);
-      } else z.t = 0;
-    }
+  // L'arme de b touche-t-elle f ?
+  function touches(b, f, extra = 0) {
+    const p = tip(b);
+    return f.z < 34 && Math.hypot(p.x - f.x, p.y - f.y) < ROBOTS[b.type].wr + f.r + extra;
   }
 
-  const aliveCount = (w) => w.robots.reduce((n, r) => n + (r.alive ? 1 : 0), 0);
-
-  function hurt(w, r, amount, src, cause) {
-    if (!r.alive || w.winner) return;
-    if (src && src !== r && !src.isPlayer) amount *= r.isPlayer ? w.level.dmg : BOT_VS_BOT;
-    const soak = cause === 'zone' ? 0 : Math.min(r.shield, amount);
-    r.shield -= soak;
-    const taken = Math.min(r.hp, amount - soak);
-    r.hp -= amount - soak;
-    if (cause !== 'zone') {
-      r.flash = 0.1;
-      w.events.push({ type: 'hit', x: r.x, y: r.y, amount, shield: soak > 0, target: r, src });
-    }
-    if (src && src !== r) src.dealt += taken + soak;
-    if (r.hp > 0) return;
-
-    r.hp = 0;
-    r.alive = false;
-    r.place = aliveCount(w) + 1;
-    r.killer = src && src !== r ? src : null;
-    if (r.killer) r.killer.kills++;
-    w.events.push({ type: 'death', x: r.x, y: r.y, robot: r, killer: r.killer, cause });
-    addPickup(w, r.weapon !== 'canon' && w.rng() < 0.5 ? r.weapon : 'soin', r.x, r.y);
-    if (r.place === 2) {
-      w.winner = w.robots.find((o) => o.alive);
-      w.winner.place = 1;
-      w.events.push({ type: 'win', robot: w.winner });
-    }
+  // Blindage : épais devant, fin derrière. (x, y) est l'origine du coup.
+  function armour(b, x, y) {
+    const k = Math.cos(turnTo(Math.atan2(y - b.y, x - b.x), b.a));
+    return b.flipped ? 1.25 : k > 0.6 ? 0.75 : k < -0.5 ? 1.3 : 1;
   }
 
-  function shoot(w, r) {
-    const g = WEAPONS[r.weapon];
-    r.cool = g.rate;
-    // Départ au centre du robot : le canon peut dépasser dans un mur sans tirer au travers.
-    for (let i = 0; i < g.n; i++) {
-      const fan = g.n > 1 ? (i / (g.n - 1) - 0.5) * 2 * g.spread : (w.rng() - 0.5) * 2 * g.spread;
-      const a = r.aim + fan;
-      w.bullets.push({ x: r.x, y: r.y, px: r.x, py: r.y, a, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed, left: g.range, weapon: r.weapon, owner: r });
-    }
-    w.events.push({ type: 'shot', x: r.x + Math.cos(r.aim) * (r.radius + 14), y: r.y + Math.sin(r.aim) * (r.radius + 14), a: r.aim, weapon: r.weapon, src: r });
-    if (--r.ammo <= 0) {
-      r.weapon = 'canon';
-      r.ammo = Infinity;
-    }
+  function hurt(w, b, amount, src, cause, x = b.x, y = b.y) {
+    if (w.over || amount <= 0) return 0;
+    if (b.human && w.bots.some((o) => !o.human)) amount *= w.level.dmg;
+    amount = Math.min(b.hp, amount);
+    b.hp -= amount;
+    if (src) src.dealt += amount;
+    if (amount > 2) b.flash = 0.1;
+    w.events.push({ type: 'hit', bot: b, src, amount, cause, x, y, z: b.z + 24 });
+    if (b.hp <= 0) end(w, other(w, b), 'ko', cause);
+    return amount;
   }
 
-  function explode(w, x, y, g, owner) {
-    w.events.push({ type: 'boom', x, y, r: g.splash });
-    for (const r of w.robots) {
-      if (!r.alive) continue;
-      const d = Math.max(0, Math.hypot(r.x - x, r.y - y) - r.radius);
-      if (d > g.splash) continue;
-      const k = 1 - 0.6 * (d / g.splash);
-      const a = Math.atan2(r.y - y, r.x - x);
-      r.vx += Math.cos(a) * 320 * k;
-      r.vy += Math.sin(a) * 320 * k;
-      hurt(w, r, g.dmg * k * (r === owner ? 0.4 : 1), owner, 'roquette');
-    }
+  function end(w, winner, by, cause) {
+    w.over = { winner, by, cause };
+    w.events.push({ type: 'over', winner, by, loser: winner ? other(w, winner) : null });
   }
 
-  function stepBullets(w) {
-    w.bullets = w.bullets.filter((b) => {
-      const g = WEAPONS[b.weapon];
-      const part = Math.min(1, b.left / (g.speed * STEP));
-      const dx = b.vx * STEP * part, dy = b.vy * STEP * part;
-      let t = Infinity, victim = null;
-      for (const o of w.obstacles) t = Math.min(t, segRect(b.x, b.y, dx, dy, o, 0));
-      for (const r of w.robots) {
-        if (!r.alive || r === b.owner) continue;
-        const k = segCircle(b.x, b.y, dx, dy, r.x, r.y, r.radius + 3);
-        if (k < t) { t = k; victim = r; }
+  function release(b, f) {
+    b.hold = 0;
+    f.held = false;
+  }
+
+  function stepWeapon(w, b, f) {
+    const c = ROBOTS[b.type], g = WEAPONS[c.weapon], ok = fighting(b), p = tip(b);
+    const cos = Math.cos(b.a), sin = Math.sin(b.a);
+    b.cool = Math.max(0, b.cool - STEP);
+    b.hitCd = Math.max(0, b.hitCd - STEP);
+    if (g.spins) {
+      const on = b.input.fire && !b.flipped && b.hp > 0;
+      b.spin = clamp(b.spin + (on ? STEP / g.up : -STEP / 3), 0, 1);
+      if (!ok || !touches(b, f)) return;
+      if (g.dps) {
+        if (b.spin < 0.3) return;
+        // La lame accroche : l'adversaire est freiné pendant la découpe.
+        f.vx *= 0.93;
+        f.vy *= 0.93;
+        if (b.hitCd > 0) return;
+        b.hitCd = 0.1;
+        hurt(w, f, g.dps * 0.1 * b.spin * armour(f, p.x, p.y), b, 'scie', p.x, p.y);
+      } else if (b.spin > 0.25 && b.hitCd <= 0) {
+        const k = b.spin, side = c.weapon === 'barre' ? 0.6 : 0;
+        b.hitCd = 0.4;
+        b.spin *= 0.25;
+        f.vx += (cos - sin * side) * g.push * k / ROBOTS[f.type].mass;
+        f.vy += (sin + cos * side) * g.push * k / ROBOTS[f.type].mass;
+        f.av += (w.rng() < 0.5 ? -1 : 1) * 9 * k;
+        toss(f, g.lift * k);
+        b.vx -= cos * g.recoil * k;
+        b.vy -= sin * g.recoil * k;
+        b.av -= side * 9 * k;
+        hurt(w, f, g.dmg * k * k * armour(f, p.x, p.y), b, c.weapon, p.x, p.y);
       }
-      b.px = b.x;
-      b.py = b.y;
-      const k = Math.min(t, 1);
-      b.x += dx * k;
-      b.y += dy * k;
-      b.left -= g.speed * STEP;
-      const out = b.x < 0 || b.y < 0 || b.x > SIZE || b.y > SIZE;
-      if (t === Infinity && b.left > 0 && !out) return true;
-      if (g.splash) explode(w, b.x, b.y, g, b.owner);
-      else if (victim) {
-        victim.vx += (b.vx / g.speed) * g.dmg * 4;
-        victim.vy += (b.vy / g.speed) * g.dmg * 4;
-        hurt(w, victim, g.dmg, b.owner, b.weapon);
-      } else if (t !== Infinity) w.events.push({ type: 'spark', x: b.x, y: b.y, a: b.a + Math.PI });
-      return false;
-    });
-  }
+      return;
+    }
 
-  function collide(w, r) {
-    r.x = clamp(r.x, r.radius, SIZE - r.radius);
-    r.y = clamp(r.y, r.radius, SIZE - r.radius);
-    for (const o of w.obstacles) {
-      const cx = clamp(r.x, o.x, o.x + o.w), cy = clamp(r.y, o.y, o.y + o.h);
-      const dx = r.x - cx, dy = r.y - cy, d = Math.hypot(dx, dy);
-      if (d >= r.radius) continue;
-      if (d > 0) {
-        r.x = cx + (dx / d) * r.radius;
-        r.y = cy + (dy / d) * r.radius;
-      } else {
-        // Centre dans l'obstacle : sortie par le côté le plus proche.
-        const sides = [r.x - o.x, o.x + o.w - r.x, r.y - o.y, o.y + o.h - r.y];
-        const i = sides.indexOf(Math.min(...sides));
-        if (i === 0) r.x = o.x - r.radius;
-        else if (i === 1) r.x = o.x + o.w + r.radius;
-        else if (i === 2) r.y = o.y - r.radius;
-        else r.y = o.y + o.h + r.radius;
+    if (b.hold > 0) {
+      b.hold -= STEP;
+      const d = c.reach + f.r * 0.72;
+      f.x += (b.x + cos * d - f.x) * 0.3;
+      f.y += (b.y + sin * d - f.y) * 0.3;
+      f.vx = b.vx;
+      f.vy = b.vy;
+      if (b.hitCd <= 0) { b.hitCd = 0.2; hurt(w, f, g.dps * 0.2, b, 'pince', p.x, p.y); }
+      if (b.hold <= 0 || !b.input.fire || !ok) {
+        release(b, f);
+        f.vx += cos * 170;
+        f.vy += sin * 170;
+        b.cool = g.cool;
       }
+      return;
     }
-  }
-
-  function stepRobot(w, r) {
-    const c = CHASSIS[r.type], i = r.input;
-    r.px = r.x;
-    r.py = r.y;
-    r.cool -= STEP;
-    r.dashCd = Math.max(0, r.dashCd - STEP);
-    r.dashT = Math.max(0, r.dashT - STEP);
-    r.flash = Math.max(0, r.flash - STEP);
-    r.aim = i.aim;
-    let m = Math.hypot(i.mx, i.my);
-    const k = m > 1 ? 1 / m : 1;
-    const mx = i.mx * k, my = i.my * k;
-    m = Math.min(m, 1);
-    if (i.dash && r.dashCd === 0) {
-      const a = m > 0.1 ? Math.atan2(my, mx) : r.aim;
-      r.vx = Math.cos(a) * 860;
-      r.vy = Math.sin(a) * 860;
-      r.dashT = 0.2;
-      r.dashCd = c.dash;
-      r.rammed = false;
-      w.events.push({ type: 'dash', x: r.x, y: r.y, src: r });
-    }
-    if (r.dashT === 0) {
-      const grip = 1 - Math.exp(-9 * STEP);
-      r.vx += (mx * c.speed - r.vx) * grip;
-      r.vy += (my * c.speed - r.vy) * grip;
-    }
-    if (Math.hypot(r.vx, r.vy) > 25) r.body += angDiff(Math.atan2(r.vy, r.vx), r.body) * 0.18;
-    r.x += r.vx * STEP;
-    r.y += r.vy * STEP;
-    collide(w, r);
-    if (i.fire && r.cool <= 0) shoot(w, r);
-    if (Math.hypot(r.x - w.zone.x, r.y - w.zone.y) > w.zone.r) hurt(w, r, w.zone.dps * STEP, null, 'zone');
-  }
-
-  function stepContacts(w) {
-    const list = w.robots.filter((r) => r.alive);
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = list[i], b = list[j];
-      const d = dist(a, b) || 0.01, gap = a.radius + b.radius - d;
-      if (gap <= 0) continue;
-      const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
-      const ma = CHASSIS[a.type].mass, mb = CHASSIS[b.type].mass;
-      a.x -= nx * gap * mb / (ma + mb);
-      a.y -= ny * gap * mb / (ma + mb);
-      b.x += nx * gap * ma / (ma + mb);
-      b.y += ny * gap * ma / (ma + mb);
-      for (const [p, q, s, mp] of [[a, b, 1, ma], [b, a, -1, mb]]) {
-        if (p.dashT > 0 && !p.rammed) {
-          p.rammed = true;
-          q.vx += nx * s * 480 * mp;
-          q.vy += ny * s * 480 * mp;
-          hurt(w, q, 20 * mp, p, 'percussion');
+    if (b.act >= 0) {
+      b.act += STEP;
+      if (!b.struck && b.act >= g.delay) {
+        b.struck = true;
+        const hit = ok && touches(b, f);
+        w.events.push({ type: 'strike', bot: b, hit, x: p.x, y: p.y, weapon: c.weapon });
+        if (hit) {
+          f.vx += cos * (g.push || 0) / ROBOTS[f.type].mass;
+          f.vy += sin * (g.push || 0) / ROBOTS[f.type].mass;
+          f.spin *= 0.45; // un choc franc freine l'arme rotative adverse
+          if (g.stun) f.stun = Math.max(f.stun, g.stun);
+          if (g.lift) toss(f, g.lift / Math.sqrt(ROBOTS[f.type].mass));
+          if (g.hold && f.z < 6) { b.hold = g.hold; b.hitCd = 0.2; f.held = true; if (f.hold > 0) release(f, b); }
+          // Le marteau tombe sur le toit : le blindage avant ne protège pas.
+          hurt(w, f, g.dmg * (c.weapon === 'marteau' ? 1 : armour(f, p.x, p.y)), b, c.weapon, p.x, p.y);
         }
       }
-      collide(w, a);
-      collide(w, b);
+      if (b.act > 0.5) b.act = -1;
+    } else if (b.input.fire && ok && b.cool <= 0) {
+      b.act = 0;
+      b.struck = false;
+      b.cool = g.cool;
+      w.events.push({ type: 'swing', bot: b, weapon: c.weapon, x: b.x, y: b.y });
     }
   }
 
-  function stepPickups(w) {
-    w.pickups = w.pickups.filter((p) => {
-      const r = w.robots.find((o) => o.alive && dist(o, p) < o.radius + 20
-        && !(p.kind === 'soin' && o.hp >= o.maxHp) && !(p.kind === 'bouclier' && o.shield >= 60));
-      if (!r) return true;
-      if (p.kind === 'soin') r.hp = Math.min(r.maxHp, r.hp + 40);
-      else if (p.kind === 'bouclier') r.shield = Math.min(60, r.shield + 40);
-      else {
-        r.ammo = WEAPONS[p.kind].ammo + (r.weapon === p.kind ? r.ammo : 0);
-        r.weapon = p.kind;
+  function toss(b, v) {
+    if (b.held) return;
+    b.vz = Math.max(b.vz, v);
+    if (v > 400) b.toss = true;
+  }
+
+  function drive(w, b, f) {
+    const c = ROBOTS[b.type], i = b.input;
+    b.boostCd = Math.max(0, b.boostCd - STEP);
+    b.boostT = Math.max(0, b.boostT - STEP);
+    b.stun = Math.max(0, b.stun - STEP);
+    b.flash = Math.max(0, b.flash - STEP);
+    const cos = Math.cos(b.a), sin = Math.sin(b.a);
+    let thrust = 0, spin = 0;
+    const can = fighting(b) && b.hp > 0;
+    const m = Math.min(1, Math.hypot(i.mx, i.my));
+    if (can && m > 0.1) {
+      let diff = turnTo(Math.atan2(i.my, i.mx), b.a), dir = 1;
+      const facing = Math.abs(turnTo(Math.atan2(f.y - b.y, f.x - b.x), b.a)) < 1;
+      // Marche arrière : reculer face à l'adversaire garde l'arme pointée sur lui.
+      if (Math.abs(diff) > 1.95 && facing) { diff = turnTo(diff + Math.PI, 0); dir = -0.8; }
+      spin = clamp(diff * 9, -c.turn, c.turn);
+      thrust = dir * c.speed * m * Math.max(0, Math.cos(diff));
+    }
+    if (can && i.boost && b.boostCd <= 0) {
+      b.boostT = 0.32;
+      b.boostCd = 3;
+      w.events.push({ type: 'boost', bot: b, x: b.x, y: b.y });
+    }
+    if (b.boostT > 0 && can) thrust = (thrust < 0 ? -1 : 1) * c.speed * 2;
+    if (b.hold > 0) { thrust *= 0.7; spin *= 0.6; }
+    if (b.z > 0) return;
+    b.av += (spin - b.av) * (can ? 0.2 : 0.05);
+    let fwd = b.vx * cos + b.vy * sin, lat = -b.vx * sin + b.vy * cos;
+    fwd += (thrust - fwd) * (1 - Math.exp(-(can ? (b.boostT > 0 ? 14 : 5) : 2.5) * STEP));
+    lat *= Math.exp(-(can ? 7 : 2.5) * STEP);
+    b.vx = fwd * cos - lat * sin;
+    b.vy = fwd * sin + lat * cos;
+  }
+
+  function move(w, b) {
+    Object.assign(b, { px: b.x, py: b.y, pz: b.z, pa: b.a });
+    b.x += b.vx * STEP;
+    b.y += b.vy * STEP;
+    b.a += b.av * STEP;
+    if (b.z > 0 || b.vz > 0) {
+      b.vz -= GRAVITY * STEP;
+      b.z += b.vz * STEP;
+      if (b.z <= 0) {
+        const v = -b.vz;
+        b.z = 0;
+        b.vz = v > 260 ? v * 0.22 : 0;
+        if (v > 160) w.events.push({ type: 'land', bot: b, x: b.x, y: b.y, v });
+        if (v > 330) hurt(w, b, (v - 330) * 0.03, null, 'chute');
+        if (b.toss) { b.toss = false; b.flipped = 1.1; }
       }
-      w.events.push({ type: 'pickup', x: r.x, y: r.y, kind: p.kind, src: r });
-      return false;
-    });
-    w.nextDrop -= STEP;
-    if (w.nextDrop <= 0) {
-      w.nextDrop = 5;
-      const z = w.zone;
-      const p = w.pickups.length < 20 && z.nr > 0 && freeSpot(w, 30, z.nx, z.ny, z.nr * 0.9);
-      if (p) addPickup(w, randomKind(w), p.x, p.y);
-    }
-  }
+    } else if (b.flipped > 0) b.flipped = Math.max(0, b.flipped - STEP);
 
-  // --- Intelligence des bots -------------------------------------------------
-
-  function clearWay(w, r, a) {
-    const dx = Math.cos(a) * 115, dy = Math.sin(a) * 115;
-    const ex = r.x + dx, ey = r.y + dy;
-    if (ex < r.radius || ey < r.radius || ex > SIZE - r.radius || ey > SIZE - r.radius) return false;
-    return w.obstacles.every((o) => {
-      const t = segRect(r.x, r.y, dx, dy, o, r.radius - 1);
-      if (t === Infinity) return true;
-      // Déjà collé à l'obstacle : seule compte la direction qui s'en éloigne.
-      return t === 0 && dx * (o.x + o.w / 2 - r.x) + dy * (o.y + o.h / 2 - r.y) < 0;
-    });
-  }
-
-  function steer(w, r, dx, dy) {
-    const i = r.input;
-    if (Math.hypot(dx, dy) < 0.01) { i.mx = i.my = 0; return; }
-    const a = Math.atan2(dy, dx), s = r.ai.side;
-    for (const off of [0, 0.45, 0.9, 1.35, -0.45, -0.9, -1.35, 1.9, -1.9, 2.6]) {
-      if (clearWay(w, r, a + off * s)) {
-        i.mx = Math.cos(a + off * s);
-        i.my = Math.sin(a + off * s);
-        return;
+    // Parois ; à l'est et à l'ouest, des vis sans fin dépassent.
+    for (const [p, v, pad] of [['x', 'vx', SCREWS.depth], ['y', 'vy', 0]]) {
+      const lo = b.r + pad, hi = SIZE - b.r - pad;
+      if (b[p] >= lo && b[p] <= hi) continue;
+      const speed = Math.abs(b[v]), into = (b[p] < lo) === (b[v] < 0);
+      b[p] = clamp(b[p], lo, hi);
+      if (into) {
+        if (speed > 330) {
+          w.events.push({ type: 'wall', bot: b, x: b.x, y: b.y, v: speed });
+          hurt(w, b, (speed - 330) * 0.03, null, 'paroi');
+        }
+        b[v] *= -0.35;
+      }
+      if (pad && b.z < 20) {
+        b.vy += (b.x < MID ? 1 : -1) * 520 * STEP;
+        b.grind = (b.grind || 0) + STEP;
+        if (b.grind > 0.15) { b.grind = 0; hurt(w, b, SCREWS.dps * 0.15, null, 'vis', b.x < MID ? 20 : SIZE - 20, b.y); }
       }
     }
-    i.mx = Math.cos(a);
-    i.my = Math.sin(a);
   }
 
-  function nearest(list, r, max) {
-    let best = null, bd = max;
-    for (const p of list) {
-      const d = dist(p, r);
-      if (d < bd) { bd = d; best = p; }
-    }
-    return best;
+  function bump(w) {
+    const [a, b] = w.bots;
+    const d = Math.hypot(b.x - a.x, b.y - a.y) || 0.01, gap = a.r + b.r - d;
+    if (gap <= 0 || Math.abs(a.z - b.z) > 34) return;
+    const ma = ROBOTS[a.type].mass, mb = ROBOTS[b.type].mass, nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
+    a.x -= nx * gap * mb / (ma + mb);
+    a.y -= ny * gap * mb / (ma + mb);
+    b.x += nx * gap * ma / (ma + mb);
+    b.y += ny * gap * ma / (ma + mb);
+    const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+    if (rel <= 0 || a.hold > 0 || b.hold > 0) return;
+    const j = 1.25 * rel / (1 / ma + 1 / mb);
+    a.vx -= nx * j / ma;
+    a.vy -= ny * j / ma;
+    b.vx += nx * j / mb;
+    b.vy += ny * j / mb;
+    if (rel < 280) return;
+    const x = a.x + nx * a.r, y = a.y + ny * a.r, k = (rel - 280) * 0.022;
+    w.events.push({ type: 'bump', x, y, v: rel });
+    const sa = armour(a, x, y), sb = armour(b, x, y);
+    hurt(w, a, k * sa, b, 'choc', x, y);
+    hurt(w, b, k * sb, a, 'choc', x, y);
   }
 
-  function think(w, r) {
-    const ai = r.ai, z = w.zone;
-    let best = null, score = Infinity;
-    for (const o of w.robots) {
-      if (!o.alive || o === r) continue;
-      const d = dist(o, r);
-      if (d > SIGHT) continue;
-      const s = d + (o.hp / o.maxHp) * 150 + (sees(w, r, o) ? 0 : 500) - (o === ai.target ? 120 : 0);
-      if (s < score) { score = s; best = o; }
-    }
-    if (best !== ai.target) ai.seen = 0;
-    ai.target = best;
-    ai.err = (w.rng() + w.rng() - 1) * 2 * w.level.err;
-    if (w.rng() < 0.15) ai.strafe *= -1;
-
-    const inside = (p) => Math.hypot(p.x - z.x, p.y - z.y) < z.r - 40;
-    const loot = w.pickups.filter(inside);
-    const hurtBad = r.hp < r.maxHp * 0.45;
-    // Marge de sécurité : partir assez tôt pour rejoindre le prochain cercle.
-    const toNext = Math.hypot(r.x - z.nx, r.y - z.ny) - z.nr * 0.8;
-    const time = z.shrinking ? z.t * 0.5 : z.t + 3;
-    ai.goal = null;
-    ai.urgent = false;
-    if (!inside(r) || (toNext > 0 && toNext / CHASSIS[r.type].speed > time * 0.7)) {
-      ai.goal = { x: z.nx, y: z.ny };
-      ai.urgent = true;
-    } else if (hurtBad) {
-      ai.goal = nearest(loot.filter((p) => p.kind === 'soin' || (p.kind === 'bouclier' && r.shield < 20)), r, 900);
-      ai.urgent = !!ai.goal;
-    }
-    if (!ai.goal && r.weapon === 'canon') ai.goal = nearest(loot.filter((p) => WEAPONS[p.kind]), r, best ? 260 : 900);
-    if (!ai.goal && r.shield < 30) ai.goal = nearest(loot.filter((p) => p.kind === 'bouclier'), r, best ? 220 : 700);
-    if (!ai.goal && !best) {
-      if (!ai.roam || dist(ai.roam, r) < 90 || !inside(ai.roam)) ai.roam = freeSpot(w, 40, z.nx, z.ny, Math.max(60, z.nr * 0.8)) || { x: z.nx, y: z.ny };
-      ai.goal = ai.roam;
-    }
-  }
-
-  function stepBot(w, r) {
-    const ai = r.ai, i = r.input;
-    ai.think -= STEP;
-    if (ai.think <= 0) {
-      ai.think = 0.22 + w.rng() * 0.12;
-      think(w, r);
-    }
-    ai.check -= STEP;
-    if (ai.check <= 0) {
-      if (Math.hypot(i.mx, i.my) > 0.5 && Math.hypot(r.x - ai.sx, r.y - ai.sy) < 35) ai.side *= -1;
-      ai.sx = r.x;
-      ai.sy = r.y;
-      ai.check = 0.8;
-    }
-    i.fire = false;
-    i.dash = false;
-    const t = ai.target && ai.target.alive ? ai.target : null;
-    let mx = 0, my = 0;
-    if (ai.goal) {
-      mx = ai.goal.x - r.x;
-      my = ai.goal.y - r.y;
-      const d = Math.hypot(mx, my) || 1;
-      mx /= d;
-      my /= d;
-      if (d < 12) mx = my = 0;
-      if (ai.urgent && d > 350 && w.rng() < 0.01) i.dash = true;
-    }
-    if (t) {
-      const g = WEAPONS[r.weapon], d = dist(r, t) || 1;
-      const nx = (t.x - r.x) / d, ny = (t.y - r.y) / d;
-      const los = sees(w, r, t);
-      ai.seen = los ? ai.seen + STEP : 0;
-      const lead = (d / g.speed) * 0.85;
-      const want = Math.atan2(t.y + t.vy * lead - r.y, t.x + t.vx * lead - r.x) + ai.err;
-      const gap = angDiff(want, i.aim);
-      i.aim += clamp(gap, -7 * STEP, 7 * STEP);
-      i.fire = w.time > TRUCE && los && d < g.range * 0.95 && Math.abs(gap) < 0.2 && ai.seen > w.level.react;
-      if (!ai.goal) {
-        const push = !los || d > g.want * 1.15 ? 1 : d < g.want * 0.7 ? -1 : 0;
-        const strafe = los ? 0.8 * ai.strafe : 0;
-        mx = nx * push - ny * strafe;
-        my = ny * push + nx * strafe;
-        const charge = d < 190 && r.hp > t.hp * 0.8 && w.rng() < 0.02;
-        if (charge) { mx = nx; my = ny; }
-        if (charge || (r.flash > 0 && w.rng() < 0.05)) i.dash = true;
+  function stepHazards(w) {
+    for (const s of w.saws) {
+      const t = (w.time + s.shift) % SAWS.cycle - (SAWS.cycle - SAWS.warn - SAWS.up);
+      s.warn = t > 0 && t < SAWS.warn;
+      s.h = clamp(s.h + (t >= SAWS.warn ? STEP : -STEP) / 0.15, 0, 1);
+      s.tick = (s.tick || 0) - STEP;
+      if (s.h < 0.5) continue;
+      for (const b of w.bots) {
+        const d = Math.hypot(b.x - s.x, b.y - s.y);
+        if (b.z > 24 || d > SAWS.r + b.r * 0.8 || s.tick > 0) continue;
+        s.tick = 0.12;
+        b.vx += ((b.x - s.x) / (d || 1)) * 75;
+        b.vy += ((b.y - s.y) / (d || 1)) * 75;
+        hurt(w, b, SAWS.dps * 0.12, null, 'sol', s.x, s.y);
       }
-    } else if (mx || my) i.aim += angDiff(Math.atan2(my, mx), i.aim) * 0.08;
-    steer(w, r, mx, my);
+    }
+    for (const h of w.hammers) {
+      h.cool = Math.max(0, h.cool - STEP);
+      const under = w.bots.filter((b) => b.z < 30 && Math.hypot(b.x - h.x, b.y - h.y) < HAMMERS.zone);
+      if (h.t > 0) {
+        h.t += STEP;
+        if (h.t < HAMMERS.windup) continue;
+        h.t = 0;
+        h.cool = HAMMERS.cool;
+        w.events.push({ type: 'slam', x: h.x, y: h.y });
+        for (const b of under) {
+          b.stun = 0.4;
+          const a = Math.atan2(MID - b.y, MID - b.x);
+          b.vx += Math.cos(a) * 260;
+          b.vy += Math.sin(a) * 260;
+          hurt(w, b, HAMMERS.dmg, null, 'pilon', h.x, h.y);
+        }
+      } else if (under.length && h.cool === 0) h.t = STEP;
+    }
   }
 
-  // Avance la partie d'un pas fixe. L'appelant vide w.events après lecture.
+  // --- Pilote automatique ------------------------------------------------------
+
+  function pilot(w, b, f) {
+    const ai = b.ai, i = b.input, c = ROBOTS[b.type], g = WEAPONS[c.weapon], lv = w.level;
+    const dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
+    ai.t -= STEP;
+    if (ai.t <= 0) {
+      ai.t = 0.35 + w.rng() * 0.5;
+      ai.wob = (w.rng() - 0.5) * 2 * lv.wobble;
+      if (w.rng() < 0.3) ai.flank *= -1;
+      ai.wary = w.rng() < 0.45;
+    }
+    const armed = g.spins ? (g.dps || b.spin > 0.7) : b.cool < 0.25;
+    const fg = WEAPONS[ROBOTS[f.type].weapon];
+    const menace = fg.spins && !fg.dps && f.spin > 0.5 && fighting(f) && Math.cos(turnTo(Math.atan2(-dy, -dx), f.a)) > 0.7;
+    let mx = nx, my = ny;
+    if (b.hold > 0) {
+      // Traîne sa prise vers le pilon le plus proche.
+      const h = w.hammers.reduce((p, q) => (Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(q.x - f.x, q.y - f.y) ? p : q));
+      mx = h.x - b.x;
+      my = h.y - b.y;
+    } else if (!armed) {
+      mx = -nx * (d < 260 ? 1 : 0) + (MID - b.x) / 500;
+      my = -ny * (d < 260 ? 1 : 0) + (MID - b.y) / 500;
+    } else if (menace && ai.wary && d > 90) {
+      // Contourne une arme lancée au lieu de foncer dedans.
+      mx = nx * 0.6 - ny * 0.9 * ai.flank;
+      my = ny * 0.6 + nx * 0.9 * ai.flank;
+    }
+    const away = (x, y, r) => {
+      const ex = b.x - x, ey = b.y - y, e = Math.hypot(ex, ey) || 1;
+      if (e < r) { mx += (ex / e) * 1.6 * (1 - e / r + 0.3); my += (ey / e) * 1.6 * (1 - e / r + 0.3); }
+    };
+    for (const s of w.saws) if (s.warn || s.h > 0) away(s.x, s.y, 105);
+    if (b.hold <= 0) for (const h of w.hammers) away(h.x, h.y, 135);
+    if (b.x < 100) mx += 0.8;
+    if (b.x > SIZE - 100) mx -= 0.8;
+    const m = Math.hypot(mx, my) || 1, cos = Math.cos(ai.wob), sin = Math.sin(ai.wob);
+    i.mx = (mx * cos - my * sin) / Math.max(1, m);
+    i.my = (mx * sin + my * cos) / Math.max(1, m);
+
+    const inReach = touches(b, f, 4);
+    ai.ready = inReach ? ai.ready + STEP : 0;
+    i.fire = g.spins ? !g.dps || d < 260 : b.hold > 0 || (inReach && ai.ready > lv.react);
+    const lined = Math.abs(turnTo(Math.atan2(dy, dx), b.a)) < 0.25;
+    i.boost = armed && !menace && lined && d > 130 && d < 330 && w.rng() < 0.03;
+  }
+
+  // Avance le combat d'un pas fixe. L'appelant vide w.events après lecture.
   function step(w) {
     w.time += STEP;
-    stepZone(w);
-    for (const r of w.robots) if (r.alive) {
-      if (!r.isPlayer) stepBot(w, r);
-      stepRobot(w, r);
+    const [a, b] = w.bots;
+    if (w.over) for (const r of w.bots) r.input = { mx: 0, my: 0, fire: false, boost: false };
+    else {
+      w.left = Math.max(0, w.left - STEP);
+      if (!a.human) pilot(w, a, b);
+      if (!b.human) pilot(w, b, a);
     }
-    stepContacts(w);
-    stepBullets(w);
-    stepPickups(w);
+    drive(w, a, b);
+    drive(w, b, a);
+    // Ordre alterné : aucun des deux camps ne frappe toujours en premier.
+    const order = Math.round(w.time / STEP) % 2 ? [a, b] : [b, a];
+    if (!w.over) for (const r of order) stepWeapon(w, r, other(w, r));
+    else for (const r of w.bots) { r.spin = Math.max(0, r.spin - STEP / 2); if (r.hold > 0) release(r, other(w, r)); }
+    for (const r of w.bots) move(w, r);
+    bump(w);
+    stepHazards(w);
+    if (!w.over && w.left === 0) {
+      const ka = a.hp / a.maxHp, kb = b.hp / b.maxHp;
+      end(w, Math.abs(ka - kb) < 0.005 ? null : ka > kb ? a : b, 'juges');
+    }
   }
 
-  const Sim = { SIZE, STEP, CHASSIS, WEAPONS, LEVELS, PHASES, PLAYER_COLOR, create, step, BOT_VS_BOT, hurt, aliveCount, segRect, segCircle };
+  const Sim = { SIZE, STEP, TIME, ROBOTS, WEAPONS, LEVELS, SAWS, HAMMERS, SCREWS, create, step, hurt, touches };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(globalThis);

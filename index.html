@@ -3,63 +3,60 @@
 <head>
 <meta charset="utf-8">
 <title>Bot-tle Royale</title>
-<meta name="claude:search" content="Bot-tle Royale est un jeu d'action en 3D : douze robots s'affrontent dans une arène qui rétrécit et le dernier debout gagne. On choisit son robot, on ramasse des armes et on tire au clavier et à la souris ou au doigt. Caméra basse en contre-plongée, stade au couchant, conteneurs et robots jouets. Battle royale solo contre des bots, jeu de tir à la troisième personne.">
+<meta name="claude:search" content="Bot-tle Royale est un jeu de combat de robots en 3D, un contre un, dans une cage en intérieur. On choisit parmi six robots armés de scie, barre rotative, tambour, marteau, vérin ou pince, contre l'ordinateur ou à deux sur le même clavier. Scies au sol, pilons, étincelles, caméra basse en contre-plongée. Jeu de duel façon tournoi de robots télécommandés.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Bowlby+One&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-screen="menu">
 <canvas id="game" aria-label="Arène de combat"></canvas>
-<div id="fx" aria-hidden="true"></div>
 
-<section id="hud" aria-label="État de la partie">
-  <div id="counts">
-    <p><b id="alive">12</b> <span>en vie</span></p>
-    <p><b id="kills">0</b> <span>détruits</span></p>
-    <p id="zone"></p>
-  </div>
-  <div id="corner">
-    <canvas id="map" width="240" height="240" aria-label="Carte de l’arène"></canvas>
-    <ul id="feed"></ul>
-  </div>
-  <div id="status">
-    <div id="hpbar"><i id="shield"></i><i id="hp"></i><b id="hptext"></b></div>
-    <p><span id="weapon"></span><span id="ammo"></span><span id="dash"><i></i><em>Charge</em></span></p>
-  </div>
+<section id="hud" aria-label="État du duel">
+  <div class="bot red"><p><b id="name0"></b></p><div class="life"><i id="hp0"></i></div><div class="gauges"><span class="arm"><i id="arm0"></i><em>Arme</em></span><span class="turbo" id="turbo0">Turbo</span></div></div>
+  <p id="clock">2:00</p>
+  <div class="bot blue"><p><b id="name1"></b> <span id="who"></span></p><div class="life"><i id="hp1"></i></div><div class="gauges"><span class="arm"><i id="arm1"></i><em>Arme</em></span><span class="turbo" id="turbo1">Turbo</span></div></div>
   <div id="tools">
     <button id="mute" type="button">Couper le son</button>
     <button id="pause" type="button">Pause</button>
   </div>
-  <button id="touchdash" type="button">Charge</button>
+  <button id="tboost" type="button">Turbo</button>
+  <button id="tfire" type="button">Arme</button>
   <div id="stick"><i></i></div>
-  <div id="cross" hidden></div>
 </section>
+<p id="shout" aria-live="assertive"></p>
 
 <main id="menu">
   <h1>Bot-tle Royale</h1>
-  <p id="pitch">Douze robots, une arène qui rétrécit. Le dernier debout gagne.</p>
+  <p id="pitch">Deux robots, une cage, deux minutes.</p>
   <form id="setup">
-    <fieldset id="bots"><legend>Ton robot</legend></fieldset>
+    <fieldset id="modes"><legend>Mode</legend>
+      <label><input type="radio" name="mode" id="mode-solo" value="solo"><span>Contre l’ordinateur</span></label>
+      <label><input type="radio" name="mode" id="mode-duo" value="duo"><span>2 joueurs, même clavier</span></label>
+    </fieldset>
+    <fieldset id="robots"><legend>Robot rouge</legend></fieldset>
+    <p id="about"></p>
+    <dl id="traits"></dl>
+    <label id="foe" for="blue">Robot bleu <select id="blue" name="blue"></select></label>
     <fieldset id="levels"><legend>Difficulté</legend></fieldset>
     <button id="play" type="submit">Combattre</button>
   </form>
-  <p id="keys"><b>ZQSD</b> ou flèches pour bouger, <b>souris</b> pour viser et tirer, <b>espace</b> pour charger, <b>P</b> pour la pause.</p>
-  <p id="touchkeys">Pouce gauche pour bouger, pouce droit pour viser. Ton robot tire dès qu’une cible est dans le viseur.</p>
+  <p class="keys solo"><b>ZQSD</b> ou flèches pour rouler, <b>espace</b> ou clic pour l’arme (maintenir pour lancer une lame), <b>Maj</b> pour le turbo, <b>P</b> pour la pause.</p>
+  <p class="keys two">Rouge : <b>ZQSD</b>, arme <b>espace</b>, turbo <b>Maj gauche</b>. Bleu : <b>flèches</b>, arme <b>Entrée</b>, turbo <b>Maj droite</b>.</p>
+  <p class="keys thumb">Pouce gauche pour rouler, boutons à droite pour l’arme (maintenir pour lancer une lame) et le turbo.</p>
   <p id="best"></p>
 </main>
 
 <section id="paused" class="card" aria-label="Pause">
   <h2>Pause</h2>
   <button id="resume" type="button">Reprendre</button>
-  <button id="quit" type="button" class="quiet">Quitter la partie</button>
+  <button id="quit" type="button" class="quiet">Quitter le duel</button>
 </section>
 
 <section id="result" class="card" aria-live="polite">
   <h2 id="rtitle"></h2>
   <p id="rtext"></p>
   <dl id="rstats"></dl>
-  <button id="again" type="button">Rejouer</button>
-  <button id="watch" type="button" class="quiet">Regarder la fin</button>
+  <button id="again" type="button">Revanche</button>
   <button id="back" type="button" class="quiet">Changer de robot</button>
 </section>
 
