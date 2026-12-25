@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bot-tle Royale</title>
+<meta name="claude:search" content="Bot-tle Royale est un jeu d'action vu de dessus : douze robots s'affrontent dans une arène qui rétrécit et le dernier debout gagne. On choisit son robot, on ramasse des armes et on tire au clavier et à la souris ou au doigt. Décor de hangar, conteneurs et robots jouets. Battle royale solo contre des bots, twin-stick shooter.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Bowlby+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="menu">
+<canvas id="game" aria-label="Arène de combat"></canvas>
+
+<section id="hud" aria-label="État de la partie">
+  <div id="counts">
+    <p><b id="alive">12</b> <span>en vie</span></p>
+    <p><b id="kills">0</b> <span>détruits</span></p>
+    <p id="zone"></p>
+  </div>
+  <div id="corner">
+    <canvas id="map" width="240" height="240" aria-label="Carte de l’arène"></canvas>
+    <ul id="feed"></ul>
+  </div>
+  <div id="status">
+    <div id="hpbar"><i id="shield"></i><i id="hp"></i><b id="hptext"></b></div>
+    <p><span id="weapon"></span><span id="ammo"></span><span id="dash"><i></i><em>Charge</em></span></p>
+  </div>
+  <div id="tools">
+    <button id="mute" type="button">Couper le son</button>
+    <button id="pause" type="button">Pause</button>
+  </div>
+  <button id="touchdash" type="button">Charge</button>
+  <div class="stick" id="stickL"><i></i></div>
+  <div class="stick" id="stickR"><i></i></div>
+</section>
+
+<main id="menu">
+  <h1>Bot-tle Royale</h1>
+  <p id="pitch">Douze robots, une arène qui rétrécit. Le dernier debout gagne.</p>
+  <form id="setup">
+    <fieldset id="bots"><legend>Ton robot</legend></fieldset>
+    <fieldset id="levels"><legend>Difficulté</legend></fieldset>
+    <button id="play" type="submit">Combattre</button>
+  </form>
+  <p id="keys"><b>ZQSD</b> ou flèches pour bouger, <b>souris</b> pour viser et tirer, <b>espace</b> pour charger, <b>P</b> pour la pause.</p>
+  <p id="touchkeys">Pouce gauche pour bouger, pouce droit pour viser et tirer.</p>
+  <p id="best"></p>
+</main>
+
+<section id="paused" class="card" aria-label="Pause">
+  <h2>Pause</h2>
+  <button id="resume" type="button">Reprendre</button>
+  <button id="quit" type="button" class="quiet">Quitter la partie</button>
+</section>
+
+<section id="result" class="card" aria-live="polite">
+  <h2 id="rtitle"></h2>
+  <p id="rtext"></p>
+  <dl id="rstats"></dl>
+  <button id="again" type="button">Rejouer</button>
+  <button id="watch" type="button" class="quiet">Regarder la fin</button>
+  <button id="back" type="button" class="quiet">Changer de robot</button>
+</section>
+
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
