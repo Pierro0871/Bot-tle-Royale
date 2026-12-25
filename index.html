@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Bot-tle Royale</title>
-<meta name="claude:search" content="Bot-tle Royale est un jeu d'action vu de dessus : douze robots s'affrontent dans une arène qui rétrécit et le dernier debout gagne. On choisit son robot, on ramasse des armes et on tire au clavier et à la souris ou au doigt. Décor de hangar, conteneurs et robots jouets. Battle royale solo contre des bots, twin-stick shooter.">
+<meta name="claude:search" content="Bot-tle Royale est un jeu d'action en 3D : douze robots s'affrontent dans une arène qui rétrécit et le dernier debout gagne. On choisit son robot, on ramasse des armes et on tire au clavier et à la souris ou au doigt. Caméra basse en contre-plongée, stade au couchant, conteneurs et robots jouets. Battle royale solo contre des bots, jeu de tir à la troisième personne.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Bowlby+One&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-screen="menu">
 <canvas id="game" aria-label="Arène de combat"></canvas>
+<div id="fx" aria-hidden="true"></div>
 
 <section id="hud" aria-label="État de la partie">
   <div id="counts">
@@ -30,8 +31,8 @@
     <button id="pause" type="button">Pause</button>
   </div>
   <button id="touchdash" type="button">Charge</button>
-  <div class="stick" id="stickL"><i></i></div>
-  <div class="stick" id="stickR"><i></i></div>
+  <div id="stick"><i></i></div>
+  <div id="cross" hidden></div>
 </section>
 
 <main id="menu">
@@ -43,7 +44,7 @@
     <button id="play" type="submit">Combattre</button>
   </form>
   <p id="keys"><b>ZQSD</b> ou flèches pour bouger, <b>souris</b> pour viser et tirer, <b>espace</b> pour charger, <b>P</b> pour la pause.</p>
-  <p id="touchkeys">Pouce gauche pour bouger, pouce droit pour viser et tirer.</p>
+  <p id="touchkeys">Pouce gauche pour bouger, pouce droit pour viser. Ton robot tire dès qu’une cible est dans le viseur.</p>
   <p id="best"></p>
 </main>
 
@@ -62,7 +63,9 @@
   <button id="back" type="button" class="quiet">Changer de robot</button>
 </section>
 
+<script src="vendor/three.min.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/models.js"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/main.js"></script>

@@ -24,11 +24,13 @@
     roquette: { name: 'Roquettes', dmg: 36, rate: 0.95, speed: 540, range: 820, spread: 0.02, n: 1, ammo: 8, splash: 115, want: 400 },
   };
 
+  const TRUCE = 4; // secondes sans tir des bots au départ
+
   // dmg ne s'applique qu'aux tirs des bots contre le joueur.
   const LEVELS = {
-    facile: { name: 'Facile', err: 0.2, react: 0.55, dmg: 0.6 },
-    normal: { name: 'Normal', err: 0.11, react: 0.32, dmg: 0.8 },
-    difficile: { name: 'Difficile', err: 0.05, react: 0.16, dmg: 1 },
+    facile: { name: 'Facile', err: 0.2, react: 0.55, dmg: 0.35 },
+    normal: { name: 'Normal', err: 0.11, react: 0.32, dmg: 0.55 },
+    difficile: { name: 'Difficile', err: 0.05, react: 0.16, dmg: 0.85 },
   };
 
   const PHASES = [
@@ -510,7 +512,7 @@
       const want = Math.atan2(t.y + t.vy * lead - r.y, t.x + t.vx * lead - r.x) + ai.err;
       const gap = angDiff(want, i.aim);
       i.aim += clamp(gap, -7 * STEP, 7 * STEP);
-      i.fire = los && d < g.range * 0.95 && Math.abs(gap) < 0.2 && ai.seen > w.level.react;
+      i.fire = w.time > TRUCE && los && d < g.range * 0.95 && Math.abs(gap) < 0.2 && ai.seen > w.level.react;
       if (!ai.goal) {
         const push = !los || d > g.want * 1.15 ? 1 : d < g.want * 0.7 ? -1 : 0;
         const strafe = los ? 0.8 * ai.strafe : 0;
