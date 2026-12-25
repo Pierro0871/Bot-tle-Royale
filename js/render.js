@@ -310,8 +310,43 @@
       spark: swarm(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ toneMapped: false, blending: T.AdditiveBlending, transparent: true, depthWrite: false }), 900),
       chip: swarm(new T.BoxGeometry(1, 0.35, 0.7), new T.MeshStandardMaterial({ roughness: 0.4, metalness: 0.6 }), 160),
       smoke: swarm(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: puff, transparent: true, opacity: 0.32, depthWrite: false }), 220),
-      fire: swarm(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: puff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }), 120),
+      fire: swarm(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: puff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }), 260),
     };
+
+    // Accessoires des outils : bulles, câbles, mines.
+    const bubble = new T.MeshBasicMaterial({ color: '#58c8ff', transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false });
+    const domes = [0, 1].map(() => { const m = new T.Mesh(new T.IcosahedronGeometry(58, 3), bubble); m.visible = false; scene.add(m); return m; });
+    const cables = [0, 1].map(() => { const m = new T.Mesh(cyl(1.5, 1).rotateZ(HALF), MATS.steel); m.visible = false; scene.add(m); return m; });
+    const mines = Array.from({ length: 6 }, () => {
+      const g = piece('mine', Models.mineParts), lamp = new T.Mesh(new T.SphereGeometry(3, 10, 8), new T.MeshBasicMaterial({ color: '#ff3a20' }));
+      lamp.position.y = 7;
+      g.add(lamp);
+      scene.add(g);
+      return { g, lamp };
+    });
+    function drawTools() {
+      w.bots.forEach((b, i) => {
+        const at = bots.get(b).at, foe = bots.get(w.bots[1 - i]).at;
+        domes[i].visible = b.shield > 0;
+        domes[i].position.set(at.x, 20 + b.z, at.y);
+        domes[i].rotation.y = clock * 2;
+        cables[i].visible = b.hook > 0;
+        if (b.hook <= 0) return;
+        // Le câble part, puis se ramène.
+        const k = Math.min(1, (0.4 - b.hook) / 0.1), d = Math.hypot(foe.x - at.x, foe.y - at.y);
+        const a = b.hooked ? Math.atan2(foe.y - at.y, foe.x - at.x) : b.a, len = (b.hooked ? d : 330) * k;
+        cables[i].position.set(at.x + Math.cos(a) * len / 2, 30, at.y + Math.sin(a) * len / 2);
+        cables[i].rotation.y = -a;
+        cables[i].scale.x = Math.max(1, len);
+      });
+      mines.forEach(({ g, lamp }, i) => {
+        const m = w.mines[i];
+        g.visible = !!m;
+        if (!m) return;
+        g.position.set(m.x, 0, m.y);
+        lamp.material.color.set(m.t > 0.6 && Math.sin(clock * 14 + i) > 0 ? '#ff3a20' : '#45100a');
+      });
+    }
 
     function resize() {
       const b = canvas.getBoundingClientRect();
@@ -365,6 +400,7 @@
       const { x, y } = e;
       if (e.type === 'hit') {
         const big = e.amount, b = e.bot;
+        if (e.cause === 'flamme') { if (Math.random() < 0.5) burst('smoke', b.x, b.y, 28, 1, { v: 30, up: 90, life: 1, size: 34, color: '#5a5456' }); return; }
         if (e.cause === 'chute') return;
         const from = e.src || { x, y }, a = Math.atan2(b.y - from.y, b.x - from.x) + (e.cause === 'scie' ? PI : 0);
         const ground = e.cause === 'sol' || e.cause === 'vis';
@@ -383,7 +419,19 @@
         mark(x, y, 26);
         shake(e.v / 110);
       } else if (e.type === 'wall') { sparks(x, y, 20, 18, 240); shake(3); } else if (e.type === 'bump') sparks(x, y, 18, 10, 190);
-      else if (e.type === 'boost') burst('smoke', x, y, 7, 7, { v: 80, up: 20, life: 0.5, size: 30, color: '#8d8784' });
+      else if (e.type === 'scoop') { sparks(x, y, 5, e.front === 'pointes' ? 26 : 34, 260, e.bot.a, 1.4); shake(4); cheer = Math.min(1, cheer + 0.5); } else if (e.type === 'blast') {
+        burst('fire', x, y, 10, 14, { v: 90, up: 200, life: 0.45, size: 60, color: ['#ff8a28', '#ffd070'] });
+        burst('smoke', x, y, 10, 10, { v: 90, up: 130, life: 1.3, size: 60, color: '#5a5456' });
+        sparks(x, y, 8, 60, 360);
+        mark(x, y, 46);
+        shake(8);
+        cheer = 1;
+      } else if (e.type === 'jump') burst('smoke', x, y, 5, 12, { v: 130, up: 20, life: 0.6, size: 36, color: '#b8b0aa' });
+      else if (e.type === 'repair') burst('fire', x, y, 26, 16, { v: 60, up: 110, life: 0.8, size: 16, color: '#58ff9a' });
+      else if (e.type === 'brick') {
+        burst('fire', x, y, 18, 6, { v: 60, up: 60, life: 0.3, size: 46, color: '#ffd070' });
+        burst('chip', x, y, 18, 8, { v: 260, up: 260, life: 5, size: 8, color: ['#f2c230', '#26242b'] });
+      } else if (e.type === 'boost') burst('smoke', x, y, 7, 7, { v: 80, up: 20, life: 0.5, size: 30, color: '#8d8784' });
       else if (e.type === 'strike' && !e.hit && e.weapon === 'marteau') { sparks(x, y, 5, 16, 200); mark(x, y, 14); shake(2); } else if (e.type === 'strike' && e.weapon === 'verin') burst('smoke', x, y, 10, 9, { v: 90, up: 90, life: 0.55, size: 34, color: '#e8e4e0' });
       else if (e.type === 'slam') { sparks(x, y, 6, 46, 330); burst('smoke', x, y, 6, 12, { v: 160, up: 30, life: 0.8, size: 46, color: '#9a938e' }); mark(x, y, 34); shake(8); } else if (e.type === 'over' && e.by === 'ko') {
         const b = e.loser;
@@ -429,7 +477,7 @@
         } else {
           const near = Math.max(0, Math.min(1, (tmp.position.distanceTo(eye.position) - 60) / 120));
           tmp.quaternion.copy(eye.quaternion);
-          tmp.scale.setScalar(p.size * (0.5 + k) * Math.min(1, (1 - k) * 2.2) * near);
+          tmp.scale.setScalar(p.size * (p.grow ? 0.25 + k * 1.5 : 0.5 + k) * Math.min(1, (1 - k) * 2.2) * near);
           color.set(p.color);
         }
         tmp.updateMatrix();
@@ -445,7 +493,7 @@
     function drawBot(b, alpha, dt) {
       let m = bots.get(b);
       if (!m) {
-        m = Models.robot(b.type, b.side ? BLUE : RED);
+        m = Models.robot(b.build, b.side ? BLUE : RED);
         scene.add(m.all);
         bots.set(b, m);
       }
@@ -453,6 +501,16 @@
       m.all.position.set(m.at.x, b.pz + (b.z - b.pz) * alpha, m.at.y);
       m.all.rotation.y = -(b.pa + wrap(b.a - b.pa) * alpha);
       m.animate(b, dt);
+      if (b.firing && dt > 0) {
+        const c = Math.cos(b.a), s = Math.sin(b.a), x = m.at.x + c * 52, y = m.at.y + s * 52, h = 23 + (b.build.move === 'pattes' ? 9 : 0);
+        for (let i = Math.random() < (dt * 110) % 1 ? 0 : 1; i <= dt * 110; i++) {
+          const a = b.a + (Math.random() - 0.5) * 0.5, v = 330 + Math.random() * 190;
+          parts.push({ kind: 'fire', grow: true, x, y: h, z: y, vx: Math.cos(a) * v + b.vx, vz: Math.sin(a) * v + b.vy, vy: Math.random() * 26, t: 0, life: 0.34 + Math.random() * 0.2, size: 40, color: ['#ff7a1c', '#ffb040', '#ff4a10'][i % 3], spin: 0 });
+        }
+        flash.position.set(m.at.x + c * 110, 40, m.at.y + s * 110);
+        flash.intensity = Math.max(flash.intensity, 3600);
+      }
+      if (b.burn > 0 && Math.random() < dt * 34) burst('fire', m.at.x, m.at.y, 26 + b.z, 1, { v: 26, up: 80, life: 0.4, size: 30, color: ['#ff8a28', '#ffd070'][Math.floor(Math.random() * 2)] });
       // L'état de la machine se lit sur elle : fumée, puis flammes.
       const life = b.hp / b.maxHp;
       if (life < 0.5 && Math.random() < dt * (life <= 0 ? 26 : 16 * (0.6 - life))) burst('smoke', m.at.x, m.at.y, 30 + b.z, 1, { v: 16, up: 90, life: 1.7, size: 52, color: life < 0.2 ? '#4a4447' : '#8d8784' });
@@ -483,6 +541,7 @@
       adapt(real);
       const [a, b] = w.bots.map((r) => drawBot(r, alpha, dt).at);
       drawHazards(dt);
+      drawTools();
       drawParts(dt);
       flash.intensity *= Math.exp(-13 * real);
       cheer *= Math.exp(-0.9 * real);
@@ -499,7 +558,10 @@
         // De 3/4 derrière le rouge : son adversaire se présente de face.
         const line = Math.atan2(b.y - a.y, b.x - a.x) + PI, off = versus ? HALF : 1.12;
         const near = [line - off, line + off].map((t) => cam.th + wrap(t - cam.th)).sort((p, q) => Math.abs(p - cam.th) - Math.abs(q - cam.th))[0];
-        const dist = (DUEL.near + sep * DUEL.spread) * Math.max(1, 1.45 / aspect);
+        // Recul nécessaire pour que chaque robot tienne dans la largeur, même celui du premier plan.
+        const half = Math.tan(eye.fov * PI / 360) * aspect * 0.94, c = Math.cos(cam.th), s = Math.sin(cam.th);
+        const need = [a, b].map((r) => { const x = r.x - goal.x, y = r.y - goal.y; return x * c + y * s + (Math.abs(y * c - x * s) + 62) / half; });
+        const dist = Math.max((DUEL.near + sep * DUEL.spread) * Math.max(1, 1.45 / aspect), ...need);
         Object.assign(goal, { th: near, dist, h: DUEL.h + dist * 0.025, look: DUEL.look });
       }
       const k = cut ? 1 : 1 - Math.exp(-(face ? 2.4 : 4) * real);
@@ -523,17 +585,17 @@
     }
 
     // Vignettes du menu, avec le même éclairage que l'arène.
-    function portrait(cv, type) {
-      const studio = new T.Scene(), m = Models.robot(type, RED);
+    function portrait(cv, build, side) {
+      const studio = new T.Scene(), m = Models.robot(build, side ? BLUE : RED);
       studio.background = new T.Color('#4a444c');
       studio.environment = scene.environment;
       const lamp = new T.DirectionalLight('#fff1dc', 3.6);
       lamp.position.set(90, 140, 90);
-      m.animate({ spin: 0, vx: 0, vy: 0, a: 0, av: 0, act: -1, hold: 0, flash: 0, flipped: 0, z: 0 }, 0);
+      m.animate(root.Sim.create({ builds: [build, build] }).bots[0], 0);
       studio.add(new T.HemisphereLight('#e8e4ee', '#5b4c48', 1.3), lamp, m.all);
       const lens = new T.PerspectiveCamera(26, cv.width / cv.height, 1, 1000);
-      lens.position.set(200, 66, 150);
-      lens.lookAt(6, 24, 0);
+      lens.position.set(214, 92, 176);
+      lens.lookAt(8, 24, 0);
       gl.setPixelRatio(1);
       gl.setSize(cv.width, cv.height, false);
       gl.render(studio, lens);

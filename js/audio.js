@@ -93,11 +93,15 @@
     if (!ctx || muted) return;
     if (e.type === 'hit') {
       const v = Math.min(1, e.amount / 9);
-      if (e.cause === 'scie' || e.cause === 'sol' || e.cause === 'vis' || e.cause === 'pince') hiss(3800, 0.13, 0.4, 'bandpass', 2400);
+      if (e.cause === 'flamme') { if (Math.random() < 0.4) hiss(700, 0.3, 0.5); } else if (e.cause === 'scie' || e.cause === 'sol' || e.cause === 'vis' || e.cause === 'pince') hiss(3800, 0.13, 0.4, 'bandpass', 2400);
       else { clang(0.35 + v * 0.65); hiss(1800, 0.2 + v * 0.3, 0.4 + v * 0.8); tone('sine', 120, 38, 0.25, v); }
       if (v > 0.6) cheer(0.4);
     } else if (e.type === 'strike') { if (e.weapon === 'verin') hiss(5000, 0.3, 0.7, 'highpass', 900); else if (!e.hit) clang(0.4); } else if (e.type === 'swing') hiss(900, 0.12, 0.3);
     else if (e.type === 'land' || e.type === 'wall' || e.type === 'bump') { tone('sine', 140, 40, 0.2, 0.7); clang(0.3); } else if (e.type === 'boost') tone('sawtooth', 120, 300, 0.25, 0.25);
+    else if (e.type === 'scoop') { clang(0.8); tone('sine', 150, 420, 0.2, 0.5); cheer(0.45); } else if (e.type === 'blast') { hiss(1400, 0.8, 1.3); tone('sine', 110, 28, 0.6, 1.2); cheer(0.5); } else if (e.type === 'hook') { tone('sawtooth', 900, 200, 0.25, 0.25); if (e.hit) clang(0.6); } else if (e.type === 'jump') tone('square', 130, 420, 0.22, 0.3);
+    else if (e.type === 'shield') tone('sine', 300, 1200, 0.4, 0.4);
+    else if (e.type === 'repair') { tone('square', 520, 530, 0.1, 0.2); tone('square', 780, 790, 0.16, 0.2, 0.1); } else if (e.type === 'mine') tone('square', 240, 180, 0.1, 0.25);
+    else if (e.type === 'brick') hiss(2600, 0.3, 0.9);
     else if (e.type === 'slam') { tone('sine', 95, 28, 0.5, 1.2); clang(0.9); } else if (e.type === 'over') { if (e.by === 'ko') { hiss(1300, 1.1, 1.4); tone('sine', 100, 26, 0.8, 1.2); } tone('square', 330, 325, 0.7, 0.2, 0.5); cheer(0.7); }
   }
 

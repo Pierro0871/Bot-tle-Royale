@@ -17,7 +17,7 @@ h1{font-size:clamp(32px,3.6vw,46px);line-height:1}
 form{display:grid;gap:12px}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:7px}
 legend{padding:0 0 4px;font-weight:700}
-#modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#modes,#sides,#foes{grid-template-columns:repeat(2,minmax(0,1fr))}
 #levels,#robots{grid-template-columns:repeat(3,minmax(0,1fr))}
 fieldset label{position:relative;display:block;cursor:pointer}
 fieldset input{position:absolute;opacity:0}
@@ -32,17 +32,29 @@ fieldset input:focus-visible+span{outline:3px solid var(--yellow);outline-offset
 #traits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}
 #traits dd{height:8px;border-radius:2px;background:var(--well)}
 #traits i{display:block;height:100%;border-radius:2px;background:var(--yellow)}
-#foe{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;font-weight:700}
-select{font:inherit;font-size:16px;color:var(--pale);background:var(--well);border:3px solid var(--blue);border-radius:6px;min-height:44px;padding:0 10px;width:100%}
+#build{display:grid;gap:10px}
+body:not(.picks) #build,body:not(.blueside) #foes{display:none}
+fieldset .b input:checked+span{border-color:var(--blue)}
+.blueside #robots input:checked+span{border-color:var(--blue)}
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#tabs button{background:var(--well);font-size:15px;line-height:1.15;padding:5px 0;min-height:48px;border-bottom:4px solid transparent}
+#tabs small{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tabs [aria-pressed=true]{background:var(--pale);color:var(--ink);border-color:var(--red)}
+.blueside #tabs [aria-pressed=true]{border-color:var(--blue)}
+.panel[hidden]{display:none}
+.panel legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#parts span{justify-items:start;text-align:left;padding:6px 12px}
+#parts small{font-size:15px;font-weight:500}
+.blueside #parts input:checked+span{border-color:var(--blue)}
 #play,.card button:not(.quiet){width:100%;min-height:54px;font-size:21px;background:var(--red);color:#fff;box-shadow:0 5px 0 #7d1509}
-#play{position:sticky;bottom:5px;z-index:1}
+#play{position:sticky;bottom:5px;z-index:1;box-shadow:0 5px 0 #7d1509,0 22px 0 6px var(--deep)}
 #play:active,.card button:not(.quiet):active{transform:translateY(4px);box-shadow:0 1px 0 #7d1509}
 .keys,#best{font-size:15px}
-.two,.thumb,.duo .solo,.duo #levels,.touch .solo,.touch .two,.touch #modes{display:none}
+.two,.thumb,.duo .solo,.duo #levels,.duo #foes,.touch .solo,.touch .two,.touch #modes{display:none}
 .duo .two{display:block}
 .touch .thumb{display:block}
 .touch.duo .two{display:none}
-.touch.duo #levels{display:grid}
+.touch.duo #levels,.touch.duo.blueside #foes{display:grid}
 #best:empty{display:none}
 
 /* Duel */
@@ -74,7 +86,7 @@ select{font:inherit;font-size:16px;color:var(--pale);background:var(--well);bord
 #stick.on{display:block}
 .touch :is(#tfire,#tboost){display:block;position:absolute;border-radius:50%;touch-action:none}
 .touch #tfire{right:max(20px,env(safe-area-inset-right));bottom:max(36px,calc(env(safe-area-inset-bottom) + 20px));width:108px;height:108px;background:var(--red);font-size:21px}
-.touch #tboost{right:calc(max(20px,env(safe-area-inset-right)) + 104px);bottom:max(120px,calc(env(safe-area-inset-bottom) + 104px));width:74px;height:74px;background:var(--pale);color:var(--ink)}
+.touch #tboost{right:calc(max(20px,env(safe-area-inset-right)) + 104px);bottom:max(120px,calc(env(safe-area-inset-bottom) + 104px));width:84px;height:84px;font-size:15px;background:var(--pale);color:var(--ink)}
 .touch #tboost:disabled{opacity:.4}
 .touch #tools{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 86px)}
 #shout{position:fixed;left:0;right:0;top:max(110px,15%);text-align:center;font-size:clamp(48px,8vw,92px);line-height:1;pointer-events:none;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
@@ -107,7 +119,6 @@ select{font:inherit;font-size:16px;color:var(--pale);background:var(--well);bord
   /* Marge volontaire : un panneau défilant bord à bord fait disparaître le canvas sur Chrome mobile. */
   #menu{inset:auto 6px max(6px,env(safe-area-inset-bottom)) 6px;width:auto;max-height:73%;padding:14px;border-radius:12px}
   h1{font-size:30px}
-  #about,#traits{display:none}
   #robots canvas{aspect-ratio:2/1;object-fit:cover}
   #hud{gap:8px;padding-left:10px;padding-right:10px}
   #clock{font-size:22px;padding:9px 9px 7px}

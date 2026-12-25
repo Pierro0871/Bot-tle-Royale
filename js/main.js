@@ -1,7 +1,7 @@
 // Boucle de jeu, commandes et interface.
 (function () {
   'use strict';
-  const { ROBOTS, WEAPONS, LEVELS, STEP } = Sim;
+  const { ROBOTS, WEAPONS, LEVELS, PARTS, TOOLS, STEP } = Sim;
   const TYPES = Object.keys(ROBOTS);
   const $ = (id) => document.getElementById(id);
   const body = document.body, cv = $('game');
@@ -13,10 +13,12 @@
   }
 
   // Le stockage peut être indisponible (navigation privée, iframe) : le jeu marche sans.
-  const save = { mode: 'solo', red: 'scalpel', blue: 'hasard', level: 'normal', muted: false, duels: 0, wins: 0 };
+  const save = { mode: 'solo', red: { type: 'scalpel', move: 'pattes', front: 'pelle', tool: 'grappin' }, blue: { type: 'enclume', move: 'chenilles', front: 'pointes', guard: 'acier' }, foe: 'hasard', level: 'normal', muted: false, duels: 0, wins: 0 };
   try { Object.assign(save, JSON.parse(localStorage.getItem('bot-tle-royale') || '{}')); } catch { /* valeurs par défaut */ }
-  if (!ROBOTS[save.red]) save.red = 'scalpel';
-  if (!ROBOTS[save.blue]) save.blue = 'hasard';
+  save.red = Sim.fit(save.red);
+  save.blue = Sim.fit(save.blue);
+  if (save.foe !== 'choisi') save.foe = 'hasard';
+  let side = 'red'; // robot en cours de montage
   if (!LEVELS[save.level]) save.level = 'normal';
   if (save.mode !== 'duo') save.mode = 'solo';
   const store = () => { try { localStorage.setItem('bot-tle-royale', JSON.stringify(save)); } catch { /* sans sauvegarde */ } };
@@ -35,8 +37,12 @@
     $('stick').classList.remove('on');
   }
 
-  function load(types, humans) {
-    world = Sim.create({ seed: Math.floor(Math.random() * 2 ** 31), types, humans, level: save.level });
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const chance = () => ({ type: pick(TYPES.filter((t) => t !== save.red.type)), ...Object.fromEntries(Object.keys(PARTS).map((k) => [k, pick(Object.keys(PARTS[k]))])) });
+  const picksFoe = () => save.foe === 'choisi' || (save.mode === 'duo' && !touch());
+
+  function load(builds, humans) {
+    world = Sim.create({ seed: Math.floor(Math.random() * 2 ** 31), builds, humans, level: save.level });
     acc = endT = freeze = 0;
     view.reset(world);
     view.cam.shake = 0;
@@ -54,9 +60,9 @@
     Sound.unlock();
     clearInput();
     const duo = save.mode === 'duo' && !touch();
-    const rest = TYPES.filter((t) => t !== save.red);
-    load([save.red, save.blue === 'hasard' ? rest[Math.floor(Math.random() * rest.length)] : save.blue], [true, duo]);
+    load([save.red, picksFoe() ? save.blue : chance()], [true, duo]);
     world.bots.forEach((b, i) => { $('name' + i).textContent = b.name; });
+    $('tboost').textContent = TOOLS[save.red.tool].name;
     $('who').textContent = duo ? '' : 'Ordinateur';
     count = 3.2;
     view.cam.th = Math.PI / 2;
@@ -66,9 +72,9 @@
   }
 
   function menu() {
-    load([save.red, save.blue === 'hasard' ? 'enclume' : save.blue], [true, true]);
-    const [a, b] = world.bots;
-    // Pose : le rouge au premier plan, le bleu derrière lui.
+    load([save.red, save.blue], [true, true]);
+    // Pose : le robot en montage au premier plan, l'autre derrière lui.
+    const [a, b] = side === 'red' ? world.bots : [world.bots[1], world.bots[0]];
     Object.assign(a, { x: 450, y: 520, px: 450, py: 520, a: 0.95, pa: 0.95 });
     Object.assign(b, { x: 300, y: 330, px: 300, py: 330, a: 0.7, pa: 0.7 });
     $('best').textContent = save.duels ? `${save.wins} victoire${save.wins > 1 ? 's' : ''} en ${save.duels} duel${save.duels > 1 ? 's' : ''} contre l’ordinateur.` : '';
@@ -90,7 +96,7 @@
     }
   }
 
-  const FATE = { sol: 'par les scies du sol', pilon: 'sous le pilon', vis: 'par la vis sans fin', paroi: 'contre la paroi', chute: 'en retombant', choc: 'sur un choc' };
+  const FATE = { sol: 'par les scies du sol', pilon: 'sous le pilon', vis: 'par la vis sans fin', paroi: 'contre la paroi', chute: 'en retombant', choc: 'sur un choc', mine: 'sur une mine' };
   function finish() {
     const { winner, by, cause } = world.over, [a, b] = world.bots, duo = versus();
     if (!duo) {
@@ -193,18 +199,23 @@
     text('clock', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
     $('clock').classList.toggle('hot', t <= 15);
     world.bots.forEach((b, i) => {
-      const g = WEAPONS[ROBOTS[b.type].weapon], ready = g.spins ? b.spin : b.hold > 0 ? 1 : 1 - b.cool / g.cool;
+      const g = WEAPONS[ROBOTS[b.type].weapon], ready = g.range ? b.fuel : g.spins ? b.spin : b.hold > 0 ? 1 : 1 - b.cool / g.cool;
       $('hp' + i).style.width = `${(b.hp / b.maxHp) * 100}%`;
       $('arm' + i).style.width = `${ready * 100}%`;
       $('arm' + i).parentElement.classList.toggle('ready', ready > 0.95);
-      $('turbo' + i).classList.toggle('ready', b.boostCd === 0);
+      const t = TOOLS[b.build.tool], left = b.uses;
+      text('turbo' + i, left < Infinity ? `${t.name} ×${left}` : t.name);
+      $('turbo' + i).classList.toggle('ready', b.toolCd === 0 && left > 0);
     });
-    $('tboost').disabled = world.bots[0].boostCd > 0;
+    $('tboost').disabled = world.bots[0].toolCd > 0 || world.bots[0].uses <= 0;
   }
 
-  // Au menu, le robot rouge montre son arme.
+  // Au menu, le robot en montage montre son arme et sa pièce avant.
   function show(now, dt) {
-    const b = world.bots[0], g = WEAPONS[ROBOTS[b.type].weapon], t = (now / 1000) % 2.6;
+    const b = world.bots[side === 'red' ? 0 : 1], g = WEAPONS[ROBOTS[b.type].weapon], t = (now / 1000) % 2.6;
+    b.frontCd = t > 1.5 && t < 1.9 ? 1 : 0;
+    b.firing = !!g.range && t < 0.9;
+    if (g.range) return;
     if (g.spins) b.spin = Math.min(1, b.spin + dt);
     else b.act = t < 0.5 ? t : -1;
     b.hold = b.type === 'machoire' && t > 0.2 && t < 1 ? 1 : 0;
@@ -256,28 +267,58 @@
       else if (shown === 'menu') area = { x: m.right, y: 0, w: innerWidth - m.right, h: innerHeight };
       else area = { x: 0, y: 0, w: m.left, h: innerHeight };
     }
-    const face = shown === 'menu' ? world.bots[0] : shown === 'result' ? world.over.winner || world.bots[0] : null;
+    const face = shown === 'menu' ? world.bots[side === 'red' ? 0 : 1] : shown === 'result' ? world.over.winner || world.bots[0] : null;
     view.draw({ face, versus: versus(), area, cut, dt, real, alpha: acc / STEP });
     cut = false;
   }
 
   // --- Interface ---------------------------------------------------------------
   const radio = (name, id, inner) => `<label><input type="radio" name="${name}" id="${name}-${id}" value="${id}"${save[name] === id ? ' checked' : ''}><span>${inner}</span></label>`;
-  $('robots').insertAdjacentHTML('beforeend', TYPES.map((id) => radio('red', id, `<canvas width="240" height="150"></canvas><b>${ROBOTS[id].name}</b><small>${ROBOTS[id].arm}</small>`)).join(''));
+  $('robots').insertAdjacentHTML('beforeend', TYPES.map((id) => radio('type', id, `<canvas width="240" height="150"></canvas><b>${ROBOTS[id].name}</b><small>${ROBOTS[id].arm}</small>`)).join(''));
   $('levels').insertAdjacentHTML('beforeend', Object.entries(LEVELS).map(([id, l]) => radio('level', id, l.name)).join(''));
-  $('blue').innerHTML = `<option value="hasard">Au hasard</option>${TYPES.map((id) => `<option value="${id}">${ROBOTS[id].name} (${ROBOTS[id].arm.toLowerCase()})</option>`).join('')}`;
-  $('blue').value = save.blue;
+  const SLOTS = { move: 'Mobilité', front: 'Avant', guard: 'Protection', tool: 'Outil' };
+  $('parts').innerHTML = Object.keys(SLOTS).map((k) => `<fieldset class="panel" data-tab="${k}"><legend>${SLOTS[k]}</legend>${Object.entries(PARTS[k]).map(([id, p]) => radio(k, id, `<b>${p.name}</b><small>${p.desc}</small>`)).join('')}</fieldset>`).join('');
+  $('tabs').innerHTML = Object.entries({ type: 'Arme', ...SLOTS }).map(([k, label]) => `<button type="button" data-tab="${k}">${label}<small></small></button>`).join('');
+  const openTab = (k) => {
+    for (const el of document.querySelectorAll('.panel')) el.hidden = el.dataset.tab !== k;
+    for (const el of $('tabs').children) el.setAttribute('aria-pressed', el.dataset.tab === k);
+  };
+  $('tabs').onclick = (e) => { const t = e.target.closest('button'); if (t) openTab(t.dataset.tab); };
+  openTab('type');
   $('mode-' + save.mode).checked = true;
-  TYPES.forEach((t) => view.portrait($('red-' + t).nextElementSibling.firstElementChild, t));
+  $('foe-' + save.foe).checked = true;
 
+  const top = (k) => Math.max(...TYPES.map((t) => ROBOTS[t][k])) * 1.1;
+  let drawn = null;
   const sync = () => {
     body.classList.toggle('duo', save.mode === 'duo');
-    const r = ROBOTS[save.red];
-    $('about').textContent = `${r.desc}.`;
-    const top = (k) => Math.max(...TYPES.map((t) => ROBOTS[t][k]));
-    $('traits').innerHTML = [['Blindage', r.hp / top('hp')], ['Vitesse', r.speed / top('speed')], ['Masse', r.mass / top('mass')]].map(([k, v]) => `<div><dt>${k}</dt><dd><i style="width:${v * 100}%"></i></dd></div>`).join('');
+    body.classList.toggle('blueside', side === 'blue');
+    body.classList.toggle('picks', side === 'red' || picksFoe());
+    if (drawn !== side) for (const t of TYPES) view.portrait($('type-' + t).nextElementSibling.firstElementChild, Sim.fit(t), side === 'blue');
+    drawn = side;
+    const build = save[side], q = Sim.stats(build);
+    for (const el of $('tabs').children) {
+      const k = el.dataset.tab;
+      $(`${k}-${build[k]}`).checked = true;
+      el.lastElementChild.textContent = k === 'type' ? ROBOTS[build.type].name : PARTS[k][build[k]].name.split(' ')[0];
+    }
+    $('about').textContent = `${ROBOTS[build.type].desc}.`;
+    $('traits').innerHTML = [['Blindage', q.hp / top('hp')], ['Vitesse', q.speed / top('speed')], ['Masse', q.mass / top('mass')]].map(([k, v]) => `<div><dt>${k}</dt><dd><i style="width:${Math.min(100, v * 100)}%"></i></dd></div>`).join('');
   };
-  $('setup').addEventListener('change', (e) => { save[e.target.name] = e.target.value; store(); sync(); menu(); });
+  $('setup').addEventListener('change', ({ target: { name, value } }) => {
+    if (name === 'side') side = value;
+    else if (name === 'type' || PARTS[name]) save[side][name] = value;
+    else save[name] = value;
+    store();
+    sync();
+    menu();
+  });
+  $('shuffle').onclick = () => {
+    save[side] = chance();
+    store();
+    sync();
+    menu();
+  };
   $('setup').addEventListener('submit', (e) => { e.preventDefault(); start(); });
 
   const showMute = () => { Sound.setMuted(save.muted); $('mute').textContent = save.muted ? 'Activer le son' : 'Couper le son'; };

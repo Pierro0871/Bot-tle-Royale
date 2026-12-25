@@ -33,16 +33,30 @@
       <label><input type="radio" name="mode" id="mode-solo" value="solo"><span>Contre l’ordinateur</span></label>
       <label><input type="radio" name="mode" id="mode-duo" value="duo"><span>2 joueurs, même clavier</span></label>
     </fieldset>
-    <fieldset id="robots"><legend>Robot rouge</legend></fieldset>
-    <p id="about"></p>
-    <dl id="traits"></dl>
-    <label id="foe" for="blue">Robot bleu <select id="blue" name="blue"></select></label>
+    <fieldset id="sides"><legend>Atelier</legend>
+      <label><input type="radio" name="side" id="side-red" value="red" checked><span>Robot rouge</span></label>
+      <label class="b"><input type="radio" name="side" id="side-blue" value="blue"><span>Robot bleu</span></label>
+    </fieldset>
+    <fieldset id="foes"><legend>Adversaire</legend>
+      <label><input type="radio" name="foe" id="foe-hasard" value="hasard"><span>Surprise à chaque duel</span></label>
+      <label><input type="radio" name="foe" id="foe-choisi" value="choisi"><span>Je le monte</span></label>
+    </fieldset>
+    <div id="build">
+      <div id="tabs" role="group" aria-label="Pièces du robot"></div>
+      <div class="panel" data-tab="type">
+        <fieldset id="robots"><legend>Arme</legend></fieldset>
+        <p id="about"></p>
+      </div>
+      <div id="parts"></div>
+      <dl id="traits"></dl>
+      <button id="shuffle" type="button" class="quiet">Montage au hasard</button>
+    </div>
     <fieldset id="levels"><legend>Difficulté</legend></fieldset>
     <button id="play" type="submit">Combattre</button>
   </form>
-  <p class="keys solo"><b>ZQSD</b> ou flèches pour rouler, <b>espace</b> ou clic pour l’arme (maintenir pour lancer une lame), <b>Maj</b> pour le turbo, <b>P</b> pour la pause.</p>
-  <p class="keys two">Rouge : <b>ZQSD</b>, arme <b>espace</b>, turbo <b>Maj gauche</b>. Bleu : <b>flèches</b>, arme <b>Entrée</b>, turbo <b>Maj droite</b>.</p>
-  <p class="keys thumb">Pouce gauche pour rouler, boutons à droite pour l’arme (maintenir pour lancer une lame) et le turbo.</p>
+  <p class="keys solo"><b>ZQSD</b> ou flèches pour rouler, <b>espace</b> ou clic pour l’arme (maintenir pour lancer une lame), <b>Maj</b> pour l’outil, <b>P</b> pour la pause.</p>
+  <p class="keys two">Rouge : <b>ZQSD</b>, arme <b>espace</b>, outil <b>Maj gauche</b>. Bleu : <b>flèches</b>, arme <b>Entrée</b>, outil <b>Maj droite</b>.</p>
+  <p class="keys thumb">Pouce gauche pour rouler, boutons à droite pour l’arme (maintenir pour lancer une lame) et l’outil.</p>
   <p id="best"></p>
 </main>
 
